@@ -25,8 +25,9 @@ AND a.patient_id = 3
 ORDER BY a.date DESC, a.time DESC;
  
 -- Doctor's booked time on a given date
-SELECT a.time
+SELECT a.time, d.first_name, d.last_name, d.specialty
 FROM Appointment a
+JOIN Doctor d on d.doctor_id = a.doctor_id
 WHERE a.doctor_id = 1
 AND a.date = '2026-11-10'
 AND a.status != 'Cancelled'
