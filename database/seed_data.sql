@@ -223,25 +223,6 @@ INSERT INTO DoctorInsurancePlan
 VALUES
 (1, 15);
 
--- Populate the DoctorInsurancePlan table with 15 synthetic records
-INSERT INTO DoctorInsurancePlan
-(doctor_id, plan_type_id)
-VALUES
-(1, 1),
-(1, 3),
-(2, 2),
-(3, 3),
-(4, 4),
-(5, 5),
-(6, 6),
-(7, 7),
-(8, 8),
-(9, 9),
-(10, 10),
-(11, 11),
-(12, 12),
-(13, 13);
-
 -- Populate the CarePacket table with 15 synthetic records
 INSERT INTO CarePacket
 (appointment_id, symptoms, ai_summary, urgency_level)
