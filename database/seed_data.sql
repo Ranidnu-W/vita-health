@@ -1,4 +1,4 @@
---- Make a synthetic Patient Table 
+-- Make a synthetic Patient Table 
 
 INSERT INTO Patient
 (first_name, last_name, date_of_birth, gender, phone, email)
