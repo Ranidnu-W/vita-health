@@ -1,4 +1,30 @@
 
+ALTER TABLE Plan_coverage
+DROP CONSTRAINT plan_coverage_percent_ck;
+
+ALTER TABLE Appointment
+DROP CONSTRAINT appointment_status_ck;
+
+ALTER TABLE Insurance
+DROP CONSTRAINT insurance_dates_ck;
+
+ALTER TABLE Payment
+DROP CONSTRAINT payment_amount_ck;
+
+ALTER TABLE Payment
+DROP CONSTRAINT payment_method_ck;
+
+ALTER TABLE Payment
+DROP CONSTRAINT payment_status_ck;
+
+ALTER TABLE CarePacket
+DROP CONSTRAINT carepacket_urgency_ck;
+
+ALTER TABLE PatientAllergy
+DROP CONSTRAINT patientallergy_severity_ck;
+
+ALTER TABLE Hospital
+DROP CONSTRAINT hospital_capacity_ck;
 
 -- checks percentage covered by a plan is within the 0 to 100 range
 ALTER TABLE Plan_coverage
@@ -50,6 +76,7 @@ ALTER TABLE Hospital
 DROP TRIGGER IF EXISTS trg_payment_bi;
 DROP TRIGGER IF EXISTS trg_payment_bu;
 DROP TRIGGER IF EXISTS trg_record_bi;
+DROP TRIGGER IF EXISTS trg_record_bu;
 DROP TRIGGER IF EXISTS trg_prescription_bi;
 DROP TRIGGER IF EXISTS trg_prescription_bu;
 DROP PROCEDURE IF EXISTS sp_validate_payment_insurance;
@@ -92,6 +119,7 @@ BEGIN
     DECLARE v_patient_id INT          DEFAULT NULL;
     DECLARE v_allergy    VARCHAR(100) DEFAULT NULL;
     DECLARE v_severity   VARCHAR(20)  DEFAULT NULL;
+    DECLARE v_msg        VARCHAR(128) DEFAULT NULL;
     DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_allergy = NULL;
 
     SELECT a.patient_id
@@ -110,9 +138,10 @@ BEGIN
          LIMIT 1;
 
         IF v_allergy IS NOT NULL THEN
+            SET v_msg = LEFT(CONCAT('ALLERGY WARNING: patient has a ', v_severity,
+                                    ' allergy to ', v_allergy, '. Prescription blocked.'), 128);
             SIGNAL SQLSTATE '45000'
-                SET MESSAGE_TEXT = LEFT(CONCAT('ALLERGY WARNING: patient has a ', v_severity,
-                                               ' allergy to ', v_allergy, '. Prescription blocked.'), 128);
+                SET MESSAGE_TEXT = v_msg;
         END IF;
     END IF;
 END$$
@@ -161,22 +190,19 @@ CREATE TRIGGER trg_record_bi
 BEFORE INSERT ON Record
 FOR EACH ROW
 BEGIN
-    DECLARE v_status VARCHAR(20) DEFAULT NULL;
-    DECLARE v_date   DATE        DEFAULT NULL;
-
-    SELECT status, `date`
-      INTO v_status, v_date
-      FROM Appointment
-     WHERE appointment_id = NEW.appointment_id;
-
-    IF v_status = 'Cancelled' THEN
+    IF TRIM(NEW.diagnosis) = '' THEN
         SIGNAL SQLSTATE '45000'
-            SET MESSAGE_TEXT = 'Cannot create a medical record for a cancelled appointment.';
+            SET MESSAGE_TEXT = 'A medical record must include a diagnosis (provisional or confirmed).';
     END IF;
+END$$
 
-    IF v_date > CURDATE() THEN
+CREATE TRIGGER trg_record_bu
+BEFORE UPDATE ON Record
+FOR EACH ROW
+BEGIN
+    IF TRIM(NEW.diagnosis) = '' THEN
         SIGNAL SQLSTATE '45000'
-            SET MESSAGE_TEXT = 'Cannot create a medical record before the appointment has taken place.';
+            SET MESSAGE_TEXT = 'A medical record must include a diagnosis (provisional or confirmed).';
     END IF;
 END$$
 
