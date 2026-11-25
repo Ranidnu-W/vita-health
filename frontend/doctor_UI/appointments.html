@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Appointments · Vita Health</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+  .body{flex:1;overflow:auto;padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+  .seg{display:flex}
+  .seg button{border-radius:0;border-right-width:0}
+  .seg button:first-child{border-radius:8px 0 0 8px}
+  .seg button:last-child{border-radius:0 8px 8px 0;border-right-width:1px}
+  .seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+  .seg .n{opacity:.7;margin-left:6px;font-size:12px}
+  .wrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:13px;min-width:720px}
+  th{text-align:left;color:var(--muted);font-weight:500;font-size:12px;padding:8px 10px}
+  td{padding:12px 10px;border-top:1px solid var(--line);vertical-align:middle}
+  td small{display:block;color:var(--muted)}
+  td.act{text-align:right;white-space:nowrap}
+  td.act .btn{padding:5px 10px;font-size:12px;margin-left:6px}
+  tr.cancelled td{opacity:.6}
+  .empty{padding:28px 10px;color:var(--muted)}
+  .empty a{color:var(--accent)}
+  dl{margin:0}dt{font-size:11px;color:var(--muted);margin-top:10px}dd{margin:2px 0 0}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="side" id="side" aria-label="Main"></nav>
+  <main>
+    <div class="page-head">
+      <div><h1>Appointments</h1><p>Your upcoming, past and cancelled visits.</p></div>
+      <a class="btn primary" id="book" href="/calendar">Book appointment</a>
+    </div>
+    <div class="body">
+      <div class="seg" id="tabs" role="group" aria-label="Appointment status"></div>
+      <section class="card wrap" id="table" aria-live="polite"></section>
+    </div>
+  </main>
+</div>
+
+<dialog id="sumDlg">
+  <form method="dialog">
+    <h2 style="font-size:15px" id="sumTitle">Visit summary</h2>
+    <div id="sumBody"></div>
+    <button class="btn">Close</button>
+  </form>
+</dialog>
+<div id="toast" role="status"></div>
+
+<script src="shared.js"></script>
+<script>
+/* ===== 1. CONFIG: same routes as calendar.html, so one backend serves both ===== */
+const CONFIG = {
+  useMock: true,
+  baseUrl: '',
+  routes: {
+    me:        '/api/me',
+    upcoming:  '/api/appointments/upcoming',     // "Upcoming appointments for a patient"
+    past:      '/api/appointments/past',         // "Past appointments for a patient"
+    cancelled: '/api/appointments/cancelled',    // "Cancelled appointments for a patient"
+    cancel:    id => `/api/appointments/${id}/cancel`,    // POST "Cancel an appointment"
+    summary:   id => `/api/appointments/${id}/summary`    // GET  "Visit summary"
+  }
+};
+const request = makeRequest(CONFIG, mock), R = CONFIG.routes;
+const api = {
+  me: () => request('GET', R.me),
+  list: tab => request('GET', R[tab]),
+  cancel: id => request('POST', R.cancel(id)),
+  summary: id => request('GET', R.summary(id))
+};
+/* Each list row needs: appointment_id, date, time, reason, first_name, last_name, specialty, hospital_name
+   (add a.appointment_id to the three SELECTs). Upcoming has no status column, so Scheduled is assumed. */
+
+/* ===== 2. MOCK BACKEND (delete when live) ===== */
+const dkey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return dkey(d); };
+const doc = (first_name, last_name, specialty, hospital_name) => ({ first_name, last_name, specialty, hospital_name });
+const db = {
+  appts: {
+    upcoming: [
+      { appointment_id: 1, date: day(1), time: '10:30:00', reason: 'Follow-up for chest discomfort', ...doc('Maya', 'Patel', 'Cardiology', 'Riverside Heart Centre') },
+      { appointment_id: 7, date: day(9), time: '14:00:00', reason: 'Skin check', ...doc('Elena', 'Ruiz', 'Dermatology', 'Riverside Heart Centre') }],
+    past: [
+      { appointment_id: 4, date: day(-14), time: '09:30:00', reason: 'Chest discomfort', status: 'Completed', ...doc('Maya', 'Patel', 'Cardiology', 'Riverside Heart Centre') },
+      { appointment_id: 3, date: day(-60), time: '11:00:00', reason: 'Annual physical', status: 'Completed', ...doc('Sam', 'Okafor', 'Pediatrics', 'St. Luke’s Hospital') }],
+    cancelled: [{ appointment_id: 5, date: day(2), time: '14:00:00', reason: 'Blood pressure check', status: 'Cancelled', ...doc('Maya', 'Patel', 'Cardiology', 'Riverside Heart Centre') }]
+  }
+};
+async function mock(method, path) {
+  await sleep(100); let m;
+  if (path === '/api/me') return { name: 'Jordan Avery', clinic: 'Patient account' };
+  if (m = path.match(/^\/api\/appointments\/(upcoming|past|cancelled)$/)) return structuredClone(db.appts[m[1]]);
+  if (m = path.match(/^\/api\/appointments\/(\d+)\/cancel$/)) {
+    const i = db.appts.upcoming.findIndex(a => a.appointment_id == m[1]); if (i < 0) fail(404, 'Appointment not found.');
+    db.appts.cancelled.unshift({ ...db.appts.upcoming.splice(i, 1)[0], status: 'Cancelled' }); return {};
+  }
+  if (m = path.match(/^\/api\/appointments\/(\d+)\/summary$/)) {
+    if (!db.appts.past.some(a => a.appointment_id == m[1])) fail(404, 'No summary.');
+    return { diagnosis: 'Mild hypertension', treatment: 'Lifestyle changes; recheck in 3 months', notes: 'Reduce sodium and walk 30 minutes daily.' };
+  }
+  fail(404, 'Unknown route');
+}
+
+/* ===== 3. STATE + RENDER ===== */
+const TABS = [['upcoming', 'Upcoming'], ['past', 'Past'], ['cancelled', 'Cancelled']];
+const state = { tab: 'upcoming', rows: { upcoming: [], past: [], cancelled: [] } };
+const fmtDate = k => new Date(String(k).slice(0, 10) + 'T00:00').toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+const fmtTime = t => new Date(2000, 0, 1, +String(t).slice(0, 2), +String(t).slice(3, 5)).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+async function load() {
+  const res = await Promise.allSettled(TABS.map(([k]) => api.list(k)));
+  res.forEach((r, i) => { state.rows[TABS[i][0]] = r.status === 'fulfilled' ? r.value : []; if (r.status === 'rejected') toast(`Could not load ${TABS[i][1].toLowerCase()} appointments: ${r.reason.message}`, true); });
+  render();
+}
+
+function render() {
+  $('#tabs').innerHTML = TABS.map(([k, label]) => `<button class="btn" data-tab="${k}" aria-pressed="${k === state.tab}">${label}<span class="n">${state.rows[k].length}</span></button>`).join('');
+  const rows = state.rows[state.tab];
+  if (!rows.length) {
+    $('#table').innerHTML = `<p class="empty">${{ upcoming: 'No upcoming appointments. <a href="' + pageHref('/calendar') + '">Book one from the calendar</a>.', past: 'No completed visits yet.', cancelled: 'No cancelled appointments.' }[state.tab]}</p>`;
+    return;
+  }
+  $('#table').innerHTML = `<table><thead><tr><th>Date</th><th>Doctor</th><th>Hospital</th><th>Reason</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(a => `
+    <tr class="${state.tab === 'cancelled' ? 'cancelled' : ''}">
+      <td><b>${fmtDate(a.date)}</b><small>${fmtTime(a.time)}</small></td>
+      <td>Dr. ${esc(a.first_name)} ${esc(a.last_name)}<small>${esc(a.specialty)}</small></td>
+      <td>${esc(a.hospital_name)}</td><td>${esc(a.reason)}</td>
+      <td><span class="badge ${state.tab === 'upcoming' ? 'ok' : ''}">${esc(a.status || 'Scheduled')}</span></td>
+      <td class="act">${state.tab === 'upcoming' ? `<a class="btn" href="${pageHref('/calendar')}?appt=${a.appointment_id}">Reschedule</a><button class="btn" data-cancel="${a.appointment_id}">Cancel</button>`
+        : state.tab === 'past' ? `<button class="btn" data-sum="${a.appointment_id}">View summary</button>` : ''}</td>
+    </tr>`).join('')}</tbody></table>`;
+}
+
+/* ===== 4. EVENTS ===== */
+$('#tabs').onclick = e => { const t = e.target.closest('[data-tab]'); if (t) { state.tab = t.dataset.tab; render(); } };
+
+$('#table').onclick = async e => {
+  const cancel = e.target.closest('[data-cancel]'), sum = e.target.closest('[data-sum]');
+  if (cancel) {
+    const a = state.rows.upcoming.find(x => x.appointment_id == cancel.dataset.cancel);
+    if (!confirm(`Cancel your ${fmtDate(a.date)} appointment at ${fmtTime(a.time)}? This time slot can’t be booked again.`)) return;
+    try { await api.cancel(a.appointment_id); toast('Appointment cancelled'); await load(); }
+    catch (err) { toast(err.status === 409 ? 'Only scheduled appointments can be cancelled.' : err.message, true); await load(); }
+  }
+  if (sum) {
+    const a = state.rows.past.find(x => x.appointment_id == sum.dataset.sum);
+    $('#sumTitle').textContent = `Visit summary · ${fmtDate(a.date)}`;
+    $('#sumBody').innerHTML = '<p class="muted">Loading…</p>'; $('#sumDlg').showModal();
+    try {
+      const s = await api.summary(a.appointment_id);
+      $('#sumBody').innerHTML = `<p class="muted">Dr. ${esc(a.first_name)} ${esc(a.last_name)} · ${esc(a.specialty)}</p>
+        <dl><dt>Diagnosis</dt><dd>${esc(s.diagnosis)}</dd><dt>Treatment</dt><dd>${esc(s.treatment)}</dd><dt>Notes</dt><dd>${esc(s.notes)}</dd></dl>`;
+    } catch { $('#sumBody').innerHTML = '<p class="muted">No visit summary is on file for this visit.</p>'; }
+  }
+};
+
+(async () => {
+  renderSidebar('Appointments');
+  $('#book').href = pageHref('/calendar');
+  try { setMe(await api.me()); } catch { setMe({ name: 'Signed in', clinic: '' }); }
+  await load();
+})();
+</script>
+</body>
+</html>
