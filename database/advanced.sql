@@ -1,30 +1,29 @@
-
--- ALTER TABLE Plan_coverage
--- DROP CONSTRAINT plan_coverage_percent_ck;
+ALTER TABLE Plan_coverage
+DROP CONSTRAINT IF EXISTS plan_coverage_percent_ck;
 
 ALTER TABLE Appointment
-DROP CONSTRAINT appointment_status_ck;
+DROP CONSTRAINT IF EXISTS appointment_status_ck;
 
 ALTER TABLE Insurance
-DROP CONSTRAINT insurance_dates_ck;
+DROP CONSTRAINT IF EXISTS insurance_dates_ck;
 
 ALTER TABLE Payment
-DROP CONSTRAINT payment_amount_ck;
+DROP CONSTRAINT IF EXISTS payment_amount_ck;
 
 ALTER TABLE Payment
-DROP CONSTRAINT payment_method_ck;
+DROP CONSTRAINT IF EXISTS payment_method_ck;
 
 ALTER TABLE Payment
-DROP CONSTRAINT payment_status_ck;
+DROP CONSTRAINT IF EXISTS payment_status_ck;
 
 ALTER TABLE CarePacket
-DROP CONSTRAINT carepacket_urgency_ck;
+DROP CONSTRAINT IF EXISTS carepacket_urgency_ck;
 
 ALTER TABLE PatientAllergy
-DROP CONSTRAINT patientallergy_severity_ck;
+DROP CONSTRAINT IF EXISTS patientallergy_severity_ck;
 
 ALTER TABLE Hospital
-DROP CONSTRAINT hospital_capacity_ck;
+DROP CONSTRAINT IF EXISTS hospital_capacity_ck;
 
 -- checks percentage covered by a plan is within the 0 to 100 range
 ALTER TABLE Plan_coverage
