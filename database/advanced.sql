@@ -1,6 +1,6 @@
 
---ALTER TABLE Plan_coverage
---DROP CONSTRAINT plan_coverage_percent_ck;
+-- ALTER TABLE Plan_coverage
+-- DROP CONSTRAINT plan_coverage_percent_ck;
 
 ALTER TABLE Appointment
 DROP CONSTRAINT appointment_status_ck;
