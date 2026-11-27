@@ -1,0 +1,113 @@
+{% extends 'patient/base.html' %}
+{% block heading %}Account{% endblock %}
+{% block sub %}Your details, insurance and allergies. Doctors see your allergies before prescribing.{% endblock %}
+{% block body %}
+<div class="grid2">
+  <section class="card">
+    <h2>Profile</h2>
+    <p>Your email is your login and can't be changed here.</p>
+    <form method="post" action="{{ url_for('patient.update_profile') }}" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="row">
+        <label class="f">First name<input name="first_name" value="{{ profile.first_name }}" maxlength="50" required></label>
+        <label class="f">Last name<input name="last_name" value="{{ profile.last_name }}" maxlength="50" required></label>
+      </div>
+      <div class="row">
+        <label class="f">Gender
+          <select name="gender">
+            {% for g in ['', 'Female', 'Male', 'Other'] %}
+            <option value="{{ g }}" {% if (profile.gender or '') == g %}selected{% endif %}>{{ g or 'Prefer not to say' }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="f">Phone<input name="phone" value="{{ profile.phone or '' }}" maxlength="20"></label>
+      </div>
+      <div class="row">
+        <label class="f">Email<input value="{{ profile.email }}" disabled></label>
+        <label class="f">Date of birth<input value="{{ profile.date_of_birth }}" disabled></label>
+      </div>
+      <button class="btn primary" type="submit">Save profile</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Allergies</h2>
+    <p>A prescription that matches one of your allergies is blocked automatically.</p>
+    {% for a in allergies %}
+      <div class="item">
+        <div class="grow"><b>{{ a.name }}</b> <span class="badge {{ 'bad' if a.severity == 'Severe' else 'warn' if a.severity == 'Moderate' else '' }}">{{ a.severity }}</span>
+          <small>{{ a.type or '' }}{% if a.reaction %} · {{ a.reaction }}{% endif %}</small></div>
+        <form method="post" action="{{ url_for('patient.delete_allergy', allergy_id=a.allergy_id) }}" class="inline"
+              onsubmit="return confirm('Remove this allergy?')">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn small danger" type="submit">Remove</button>
+        </form>
+      </div>
+    {% else %}
+      <p class="muted">No allergies on file.</p>
+    {% endfor %}
+    <details>
+      <summary>Add or update an allergy</summary>
+      <form method="post" action="{{ url_for('patient.save_allergy') }}" class="stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="f">Allergy
+          <select name="allergy_id" required>
+            {% for a in all_allergies %}<option value="{{ a.allergy_id }}">{{ a.name }}{% if a.type %} ({{ a.type }}){% endif %}</option>{% endfor %}
+          </select>
+        </label>
+        <div class="row">
+          <label class="f">Severity
+            <select name="severity">{% for s in severities %}<option>{{ s }}</option>{% endfor %}</select>
+          </label>
+          <label class="f">Reaction (optional)<input name="reaction" maxlength="255" placeholder="e.g. hives"></label>
+        </div>
+        <button class="btn primary" type="submit">Save allergy</button>
+      </form>
+    </details>
+  </section>
+</div>
+
+<section class="card">
+  <h2>Insurance</h2>
+  <p>The assistant only suggests doctors who accept one of your active plans.</p>
+  {% for p in policies %}
+    <div class="item">
+      <div class="grow">
+        <b>{{ p.provider_name }}</b> <span class="badge {{ 'ok' if p.active else '' }}">{{ 'Active' if p.active else 'Inactive' }}</span>
+        <small>Policy {{ p.policy_no }} · {{ p.start_date.strftime('%b %-d, %Y') }} to {{ p.end_date.strftime('%b %-d, %Y') if p.end_date else 'no end date' }}</small>
+        {% if p.coverage %}
+        <ul class="coverage">
+          {% for c in p.coverage %}<li>{{ c.coverage_type }}: {{ '%g'|format(c.coverage_percent|float) }}% covered{% if c.description %} ({{ c.description }}){% endif %}</li>{% endfor %}
+        </ul>
+        {% endif %}
+      </div>
+      <form method="post" action="{{ url_for('patient.delete_insurance', insurance_id=p.insurance_id) }}" class="inline"
+            onsubmit="return confirm('Remove this insurance policy?')">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn small danger" type="submit">Remove</button>
+      </form>
+    </div>
+  {% else %}
+    <p class="muted">No insurance on file. Add a policy so the assistant can find in-network doctors for you.</p>
+  {% endfor %}
+  <details>
+    <summary>Add an insurance policy</summary>
+    <form method="post" action="{{ url_for('patient.add_insurance') }}" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="row">
+        <label class="f">Plan
+          <select name="plan_type_id" required>
+            {% for p in plans %}<option value="{{ p.plan_type_id }}">{{ p.provider_name }}</option>{% endfor %}
+          </select>
+        </label>
+        <label class="f">Policy number<input name="policy_no" maxlength="30" required></label>
+      </div>
+      <div class="row">
+        <label class="f">Start date<input type="date" name="start_date" required></label>
+        <label class="f">End date (optional)<input type="date" name="end_date"></label>
+      </div>
+      <button class="btn primary" type="submit">Add policy</button>
+    </form>
+  </details>
+</section>
+{% endblock %}

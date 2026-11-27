@@ -1,0 +1,29 @@
+{% extends 'auth/base.html' %}
+{% block title %}Sign up{% endblock %}
+{% block heading %}Create a patient account{% endblock %}
+{% block body %}
+<form method="post" action="{{ url_for('auth.signup') }}" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="row">
+    <label>First name<input name="first_name" value="{{ form.first_name or '' }}" maxlength="50" autocomplete="given-name" required></label>
+    <label>Last name<input name="last_name" value="{{ form.last_name or '' }}" maxlength="50" autocomplete="family-name" required></label>
+  </div>
+  <div class="row">
+    <label>Date of birth<input type="date" name="date_of_birth" value="{{ form.date_of_birth or '' }}" required></label>
+    <label>Gender (optional)
+      <select name="gender">
+        {% for g in ['', 'Female', 'Male', 'Other'] %}
+        <option value="{{ g }}" {% if form.gender == g %}selected{% endif %}>{{ g or 'Prefer not to say' }}</option>
+        {% endfor %}
+      </select>
+    </label>
+  </div>
+  <label>Phone (optional)<input type="tel" name="phone" value="{{ form.phone or '' }}" maxlength="20" autocomplete="tel"></label>
+  <label>Email<input type="email" name="email" value="{{ form.email or '' }}" maxlength="100" autocomplete="email" required></label>
+  <label>Password<input type="password" name="password" autocomplete="new-password" required>
+    <small>At least 8 characters, with a letter and a number.</small></label>
+  <label>Confirm password<input type="password" name="confirm" autocomplete="new-password" required></label>
+  <button type="submit">Create account</button>
+</form>
+{% endblock %}
+{% block foot %}Already have an account? <a href="{{ url_for('auth.login') }}">Log in</a>{% endblock %}

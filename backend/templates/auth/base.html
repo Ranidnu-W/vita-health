@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{% endblock %} · Vita Health</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='auth.css') }}">
+</head>
+<body>
+<main class="auth">
+  <div class="brand">Vita Health</div>
+  <section class="card">
+    <h1>{% block heading %}{% endblock %}</h1>
+    {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+    {% block body %}{% endblock %}
+  </section>
+  <p class="foot">{% block foot %}{% endblock %}</p>
+</main>
+</body>
+</html>

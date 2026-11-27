@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ active }} · Vita Health</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='shared.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='patient.css') }}">
+</head>
+<body>
+<div class="app">
+  <nav class="side" aria-label="Main">
+    <div class="brand">Vita Health</div>
+    {% for label, href in [('Assistant', '/chat'),
+                           ('Appointments', url_for('patient.appointments')),
+                           ('Prescriptions', url_for('patient.prescriptions')),
+                           ('Payments', url_for('patient.payments')),
+                           ('Account', url_for('patient.account'))] %}
+    <a href="{{ href }}"{% if label == active %} class="on" aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+    <div class="me">
+      <b>{{ session.name }}</b><small>Patient</small>
+      <form method="post" action="{{ url_for('auth.logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="linkish">Log out</button>
+      </form>
+    </div>
+  </nav>
+  <main>
+    <div class="page-head">
+      <div><h1>{% block heading %}{% endblock %}</h1><p>{% block sub %}{% endblock %}</p></div>
+      {% block actions %}{% endblock %}
+    </div>
+    <div class="body">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for cat, msg in messages %}<p class="flash {{ cat }}" role="status">{{ msg }}</p>{% endfor %}
+      {% endwith %}
+      {% block body %}{% endblock %}
+    </div>
+  </main>
+</div>
+<div id="toast" role="status"></div>
+<script>
+/* Shared by the patient pages. */
+const $ = s => document.querySelector(s);
+function toast(msg, err) {
+  const t = $('#toast'); t.textContent = msg; t.className = err ? 'err' : ''; t.style.display = 'block';
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', 3500);
+}
+/* JSON POST to our own API. The session cookie goes along; the server takes the patient id from it. */
+async function post(path, body) {
+  const res = await fetch(path, { method: 'POST', credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+  let data = {}; try { data = await res.json(); } catch {}
+  if (!res.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
+  return data;
+}
+/* Live search, filter and sort for a table whose rows carry data-* attributes. */
+function tableControls({ table, search, filter, filterKey, sort }) {
+  const rows = [...document.querySelectorAll(table + ' tbody tr[data-row]')];
+  const body = document.querySelector(table + ' tbody');
+  const empty = document.querySelector(table + ' tbody tr.none');
+  function apply() {
+    const q = search ? $(search).value.trim().toLowerCase() : '';
+    const f = filter ? $(filter).value : '';
+    let shown = 0;
+    rows.forEach(r => {
+      const ok = (!q || r.dataset.text.includes(q)) && (!f || r.dataset[filterKey] === f);
+      r.hidden = !ok; if (ok) shown++;
+    });
+    if (sort) {
+      const [key, dir] = $(sort).value.split(':');
+      rows.sort((a, b) => {
+        const x = a.dataset[key], y = b.dataset[key];
+        const c = (!isNaN(x) && !isNaN(y)) ? x - y : x.localeCompare(y);
+        return dir === 'desc' ? -c : c;
+      }).forEach(r => body.appendChild(r));
+    }
+    if (empty) { empty.hidden = shown > 0; body.appendChild(empty); }
+    const count = document.querySelector(table + '-count');
+    if (count) count.textContent = shown + (shown === 1 ? ' result' : ' results');
+  }
+  [search, filter, sort].filter(Boolean).forEach(s => $(s).addEventListener('input', apply));
+  apply();
+}
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

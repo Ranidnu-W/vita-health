@@ -1,0 +1,101 @@
+{% extends 'patient/base.html' %}
+{% block heading %}Payments{% endblock %}
+{% block sub %}Bills for your visits. Paid bills stay here as your receipts.{% endblock %}
+{% block actions %}<a class="btn" href="{{ url_for('patient.export_payments') }}">Export CSV</a>{% endblock %}
+{% block body %}
+<div class="stats">
+  <section class="card"><h2>Amount due</h2><div class="n" id="due">${{ '%.2f'|format(due) }}</div></section>
+  <section class="card"><h2>Bills</h2><div class="n">{{ rows|length }}</div></section>
+</div>
+<section class="card">
+  <div class="toolbar">
+    <label class="f">Search<input id="q" type="search" placeholder="Doctor, reason or insurance"></label>
+    <label class="f">Status
+      <select id="status"><option value="">All</option><option>Pending</option><option>Paid</option><option>Failed</option></select>
+    </label>
+    <label class="f">Sort by
+      <select id="sort">
+        <option value="when:desc">Date, newest first</option>
+        <option value="when:asc">Date, oldest first</option>
+        <option value="amount:desc">Amount, highest first</option>
+        <option value="amount:asc">Amount, lowest first</option>
+      </select>
+    </label>
+    <span class="count" id="pay-count"></span>
+  </div>
+  <table id="pay">
+    <thead><tr><th>Visit</th><th class="num">Amount</th><th>Method</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for p in rows %}
+      <tr data-row data-id="{{ p.payment_id }}" data-status="{{ p.status }}" data-when="{{ p.date }}"
+          data-amount="{{ p.amount }}"
+          data-text="{{ [p.doctor_first, p.doctor_last, p.reason or '', p.provider_name or '', p.policy_no or '']|join(' ')|lower }}">
+        <td>Dr. {{ p.doctor_first }} {{ p.doctor_last }}<small>{{ p.visit_date.strftime('%b %-d, %Y') }} · {{ p.reason or '' }}</small></td>
+        <td class="num">${{ '%.2f'|format(p.amount) }}</td>
+        <td data-method>{{ p.method }}<small>{% if p.provider_name %}{{ p.provider_name }} ({{ p.policy_no }}){% endif %}</small></td>
+        <td><span class="badge {{ {'Pending':'warn','Paid':'ok','Failed':'bad'}[p.status] }}" data-badge>{{ p.status }}</span>
+          <small data-date>{{ p.date.strftime('%b %-d, %Y') }}</small></td>
+        <td class="num">{% if p.status != 'Paid' %}<button class="btn small primary" data-pay>Pay</button>{% endif %}</td>
+      </tr>
+    {% endfor %}
+      <tr class="none"><td colspan="5">{% if rows %}No bills match your search.{% else %}You have no bills.{% endif %}</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<dialog id="payDialog">
+  <form method="dialog" id="payForm">
+    <h2>Pay bill</h2>
+    <p class="muted" id="payWhat"></p>
+    <label class="f">Payment method
+      <select name="method" required>
+        {% for m in methods %}<option>{{ m }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="f">Insurance policy
+      <select name="insurance_id">
+        <option value="">None</option>
+        {% for i in policies %}<option value="{{ i.insurance_id }}">{{ i.provider_name }} ({{ i.policy_no }})</option>{% endfor %}
+      </select>
+    </label>
+    <div class="row">
+      <button type="button" class="btn" id="payCancel">Back</button>
+      <button type="submit" class="btn primary">Confirm payment</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}
+{% block scripts %}
+<script>
+tableControls({ table: '#pay', search: '#q', filter: '#status', filterKey: 'status', sort: '#sort' });
+
+const dialog = $('#payDialog'), form = $('#payForm');
+let current = null;
+document.querySelectorAll('[data-pay]').forEach(btn => btn.addEventListener('click', () => {
+  current = btn.closest('tr');
+  $('#payWhat').textContent = current.cells[0].innerText.replace('\n', ', ') + ': $' + Number(current.dataset.amount).toFixed(2);
+  dialog.showModal();
+}));
+$('#payCancel').addEventListener('click', () => dialog.close());
+
+form.addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const body = { method: form.method.value, insurance_id: form.insurance_id.value || null };
+  try {
+    const res = await post(`/api/patient/payments/${current.dataset.id}/pay`, body);
+    const badge = current.querySelector('[data-badge]');
+    badge.textContent = 'Paid'; badge.className = 'badge ok';
+    current.querySelector('[data-method]').firstChild.textContent = res.method;
+    current.querySelector('[data-date]').textContent = 'Paid today';
+    if (current.dataset.status === 'Pending') {
+      const due = Number($('#due').textContent.slice(1)) - Number(current.dataset.amount);
+      $('#due').textContent = '$' + Math.max(due, 0).toFixed(2);
+    }
+    current.dataset.status = 'Paid';
+    current.querySelector('[data-pay]').remove();
+    dialog.close();
+    toast('Payment recorded.');
+  } catch (e) { toast(e.message, true); }
+});
+</script>
+{% endblock %}

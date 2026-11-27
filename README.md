@@ -17,10 +17,19 @@ Team Elite Syndicate
 
 ```
 database/
-  schema.sql      Table definitions (CREATE TABLE)
-  seed_data.sql   Sample data
-  queries.sql     Queries used by the application
-  advanced.sql    Triggers, stored procedures, and functions
+  schema.sql           Table definitions (CREATE TABLE), including Account for logins
+  seed_data.sql        Sample data
+  seed_accounts.sql    Demo login accounts for the sample patients and doctors
+  advanced.sql         Triggers, stored procedures, and functions
+  security.sql         Database users, roles and privileges
+  chat_procedures.sql  Stored procedures the AI chat calls
+backend/
+  app.py               Flask app
+  db.py                Database connections, one MySQL user per part of the app
+  security.py          Login checks, role checks, CSRF protection
+  auth.py              Login, signup, doctor activation, logout
+frontend/
+  doctor_UI/           Doctor pages
 ```
 
 ## Database Setup
@@ -33,7 +42,10 @@ The project uses MySQL 8.0, run locally through MAMP and managed with phpMyAdmin
 4. Select `vita_health`, open the Import tab, and import the files from `database/` in this order:
    1. `schema.sql`
    2. `seed_data.sql`
-   3. `advanced.sql`
+   3. `seed_accounts.sql`
+   4. `advanced.sql`
+   5. `security.sql`
+   6. `chat_procedures.sql`
 
 Default MAMP connection settings: host `localhost`, port `8889`, user `root`, password `root`.
 
@@ -44,3 +56,11 @@ Each team member runs their own local copy of the database. The `.sql` files in 
 - Make every schema or data change in the appropriate `.sql` file and commit it. Changes made only in phpMyAdmin are not shared with the rest of the team.
 - After pulling changes, rebuild your local database by re-importing the files in the order above.
 - Pull before starting work and keep commits focused on a single change.
+
+## Running the App
+
+1. Install Python 3.10 or newer, then from the repo root run `pip install -r requirements.txt`.
+2. Copy `.env.example` to `.env` and fill in the database host, the passwords for the MySQL users from `security.sql`, and a `SECRET_KEY`. Never commit `.env`.
+3. Run `flask --app backend.app run` and open http://127.0.0.1:5000.
+
+Demo logins: any patient or doctor email from `seed_data.sql` with the password `VitaDemo2026!`. Doctor 15 (kevin.brooks@vita-example.com, license TEST-MD-1015) has no account yet, to try the doctor activation page.

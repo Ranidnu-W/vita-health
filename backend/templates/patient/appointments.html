@@ -1,0 +1,61 @@
+{% extends 'patient/base.html' %}
+{% block heading %}Appointments{% endblock %}
+{% block sub %}Your visits, past and upcoming. To book a new one, ask the assistant.{% endblock %}
+{% block actions %}<a class="btn primary" href="/chat">Book with the assistant</a>{% endblock %}
+{% block body %}
+<section class="card">
+  <div class="toolbar">
+    <label class="f">Search<input id="q" type="search" placeholder="Doctor, specialty, hospital or reason"></label>
+    <label class="f">Status
+      <select id="status"><option value="">All</option><option>Scheduled</option><option>Completed</option><option>Cancelled</option></select>
+    </label>
+    <label class="f">Sort by
+      <select id="sort">
+        <option value="when:desc">Date, newest first</option>
+        <option value="when:asc">Date, oldest first</option>
+        <option value="doctor:asc">Doctor, A to Z</option>
+      </select>
+    </label>
+    <span class="count" id="appts-count"></span>
+  </div>
+  <table id="appts">
+    <thead><tr><th>Date</th><th>Doctor</th><th>Hospital</th><th>Reason</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for a in rows %}
+      <tr data-row data-id="{{ a.appointment_id }}" data-status="{{ a.status }}"
+          data-when="{{ a.date }} {{ a.hhmm }}" data-doctor="{{ a.doctor_last }} {{ a.doctor_first }}"
+          data-text="{{ [a.doctor_first, a.doctor_last, a.specialty, a.hospital, a.city, a.reason or '', a.diagnosis or '']|join(' ')|lower }}">
+        <td>{{ a.date.strftime('%b %-d, %Y') }}<small>{{ a.hhmm }}</small></td>
+        <td>Dr. {{ a.doctor_first }} {{ a.doctor_last }}<small>{{ a.specialty }}</small></td>
+        <td>{{ a.hospital }}<small>{{ a.address }}, {{ a.city }}</small></td>
+        <td>{{ a.reason or '' }}
+          {% if a.diagnosis %}<small>Diagnosis: {{ a.diagnosis }}</small>{% endif %}
+          {% if a.has_packet %}<small>Care packet sent to doctor ({{ a.urgency_level }})</small>{% endif %}</td>
+        <td><span class="badge {{ {'Scheduled':'ok','Completed':'','Cancelled':'bad'}[a.status] }}" data-badge>{{ a.status }}</span></td>
+        <td class="num">{% if a.can_cancel %}<button class="btn small danger" data-cancel>Cancel</button>{% endif %}</td>
+      </tr>
+    {% endfor %}
+      <tr class="none"><td colspan="6">{% if rows %}No appointments match your search.{% else %}You have no appointments yet. Ask the assistant to book one.{% endif %}</td></tr>
+    </tbody>
+  </table>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+tableControls({ table: '#appts', search: '#q', filter: '#status', filterKey: 'status', sort: '#sort' });
+
+document.querySelectorAll('[data-cancel]').forEach(btn => btn.addEventListener('click', async () => {
+  const row = btn.closest('tr');
+  if (!confirm('Cancel this appointment? The time slot will be released.')) return;
+  btn.disabled = true;
+  try {
+    await post(`/api/patient/appointments/${row.dataset.id}/cancel`);
+    const badge = row.querySelector('[data-badge]');
+    badge.textContent = 'Cancelled'; badge.className = 'badge bad';
+    row.dataset.status = 'Cancelled';
+    btn.remove();
+    toast('Appointment cancelled.');
+  } catch (e) { btn.disabled = false; toast(e.message, true); }
+}));
+</script>
+{% endblock %}

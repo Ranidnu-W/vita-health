@@ -1,0 +1,16 @@
+{% extends 'auth/base.html' %}
+{% block title %}Activate doctor account{% endblock %}
+{% block heading %}Activate your doctor account{% endblock %}
+{% block body %}
+<p class="muted">Your hospital has already added you. Confirm your work email and license number, then choose a password.</p>
+<form method="post" action="{{ url_for('auth.activate') }}" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label>Work email<input type="email" name="email" value="{{ email }}" autocomplete="email" required></label>
+  <label>License number<input name="license_no" maxlength="20" autocomplete="off" required></label>
+  <label>Password<input type="password" name="password" autocomplete="new-password" required>
+    <small>At least 8 characters, with a letter and a number.</small></label>
+  <label>Confirm password<input type="password" name="confirm" autocomplete="new-password" required></label>
+  <button type="submit">Activate account</button>
+</form>
+{% endblock %}
+{% block foot %}Already activated? <a href="{{ url_for('auth.login', role='doctor') }}">Log in</a>{% endblock %}

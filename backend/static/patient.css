@@ -1,0 +1,33 @@
+/* Patient pages. Builds on shared.css (same as frontend/doctor_UI/shared.css). */
+.body{flex:1;overflow:auto;padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+.toolbar{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
+.toolbar label.f{flex:1;min-width:160px}
+.toolbar .count{color:var(--muted);font-size:12px;margin-left:auto;align-self:center}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:10px 8px;border-top:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:500;font-size:12px;border-top:0}
+td small{display:block;color:var(--muted);font-size:12px}
+td.num,th.num{text-align:right;white-space:nowrap}
+tr.none td{color:var(--muted);text-align:center;padding:24px}
+.badge.bad{border-color:var(--danger);color:var(--danger)}
+.flash{margin:0;padding:10px 12px;border-radius:8px;border:1px solid var(--accent);background:rgba(94,230,168,.08)}
+.flash.error{border-color:var(--danger);background:rgba(255,107,107,.08)}
+.stats{display:flex;gap:16px;flex-wrap:wrap}
+.stats .card{flex:1;min-width:180px}
+.stats .n{font-size:24px;font-weight:700;margin-top:4px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;align-items:start}
+.stack{display:flex;flex-direction:column;gap:10px}
+.item{border-top:1px solid var(--line);padding:12px 0;display:flex;gap:12px;align-items:flex-start}
+.item:first-of-type{border-top:0}
+.item .grow{flex:1;min-width:0}
+.item small{display:block;color:var(--muted)}
+.coverage{margin:6px 0 0;padding-left:16px;color:var(--muted);font-size:12px}
+.inline{display:inline}
+.linkish{background:none;border:0;padding:0;margin-top:6px;color:var(--muted);text-decoration:underline;font-size:12px}
+.btn.small{padding:4px 10px;font-size:12px}
+.btn.danger{border-color:var(--danger);color:var(--danger)}
+details>summary{cursor:pointer;color:var(--accent);margin-top:8px;font-size:13px}
+details form{margin-top:10px}
+form.stack button{align-self:flex-start}
+a.btn{color:inherit}
+a.btn.primary{color:var(--accent-ink)}

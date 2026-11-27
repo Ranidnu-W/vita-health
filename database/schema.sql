@@ -13,6 +13,7 @@ CREATE DATABASE IF NOT EXISTS vita_health;
 USE vita_health;
 
 -- Drop in REVERSE creation order, so no table is dropped while another still references it.
+DROP TABLE IF EXISTS Account;          -- references Patient and Doctor, so it goes first
 DROP TABLE IF EXISTS Prescription;
 DROP TABLE IF EXISTS Payment;
 DROP TABLE IF EXISTS Record;
@@ -249,4 +250,33 @@ CREATE TABLE Prescription (
     CONSTRAINT prescription_prescription_id_pk PRIMARY KEY (prescription_id),
     CONSTRAINT prescription_record_id_fk FOREIGN KEY (record_id) REFERENCES Record(record_id),
     CONSTRAINT prescription_pharmacy_id_fk FOREIGN KEY (pharmacy_id) REFERENCES Pharmacy(pharmacy_id)
+);
+
+
+-- =====================================================================
+
+-- Account(account_id, role, @patient_id, @doctor_id, password_hash, failed_logins, locked_until, last_login, created_at)
+-- Milestone 4 (application security): login credentials for patients and doctors.
+-- The email used to sign in stays in Patient.email / Doctor.email, so it is not stored twice.
+-- Each account belongs to exactly one patient or exactly one doctor, matching its role.
+-- password_hash holds a salted scrypt hash made by the Flask app; plain passwords are never stored.
+CREATE TABLE Account (
+    account_id INT AUTO_INCREMENT,
+    role VARCHAR(10) NOT NULL,            -- patient, doctor
+    patient_id INT,
+    doctor_id INT,
+    password_hash VARCHAR(255) NOT NULL,
+    failed_logins INT NOT NULL DEFAULT 0, -- reset to 0 after a successful login
+    locked_until DATETIME,                -- set after too many failed logins
+    last_login DATETIME,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT account_account_id_pk PRIMARY KEY (account_id),
+    CONSTRAINT account_patient_id_uk UNIQUE (patient_id),
+    CONSTRAINT account_doctor_id_uk UNIQUE (doctor_id),
+    CONSTRAINT account_patient_id_fk FOREIGN KEY (patient_id) REFERENCES Patient(patient_id),
+    CONSTRAINT account_doctor_id_fk FOREIGN KEY (doctor_id) REFERENCES Doctor(doctor_id),
+    CONSTRAINT account_role_ck CHECK (
+        (role = 'patient' AND patient_id IS NOT NULL AND doctor_id IS NULL) OR
+        (role = 'doctor'  AND doctor_id  IS NOT NULL AND patient_id IS NULL)
+    )
 );

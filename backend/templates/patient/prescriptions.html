@@ -1,0 +1,37 @@
+{% extends 'patient/base.html' %}
+{% block heading %}Prescriptions{% endblock %}
+{% block sub %}Every medication your doctors have prescribed, and where to pick it up.{% endblock %}
+{% block body %}
+<section class="card">
+  <div class="toolbar">
+    <label class="f">Search<input id="q" type="search" placeholder="Medication, diagnosis, doctor or pharmacy"></label>
+    <label class="f">Sort by
+      <select id="sort">
+        <option value="when:desc">Visit date, newest first</option>
+        <option value="when:asc">Visit date, oldest first</option>
+        <option value="med:asc">Medication, A to Z</option>
+      </select>
+    </label>
+    <span class="count" id="rx-count"></span>
+  </div>
+  <table id="rx">
+    <thead><tr><th>Medication</th><th>How to take it</th><th>Prescribed for</th><th>Pharmacy</th></tr></thead>
+    <tbody>
+    {% for p in rows %}
+      <tr data-row data-when="{{ p.visit_date }}" data-med="{{ p.medication_name|lower }}"
+          data-text="{{ [p.medication_name, p.diagnosis, p.doctor_first, p.doctor_last, p.pharmacy, p.pharmacy_city]|join(' ')|lower }}">
+        <td><b>{{ p.medication_name }}</b></td>
+        <td>{{ p.dosage }}<small>{{ p.frequency }}</small></td>
+        <td>{{ p.diagnosis }}<small>Dr. {{ p.doctor_first }} {{ p.doctor_last }}, {{ p.visit_date.strftime('%b %-d, %Y') }}</small></td>
+        <td>{{ p.pharmacy }}<small>{{ p.pharmacy_address }}, {{ p.pharmacy_city }}</small>
+          <small>{{ p.pharmacy_hours or '' }}{% if p.pharmacy_phone %} · {{ p.pharmacy_phone }}{% endif %}</small></td>
+      </tr>
+    {% endfor %}
+      <tr class="none"><td colspan="4">{% if rows %}No prescriptions match your search.{% else %}You have no prescriptions yet.{% endif %}</td></tr>
+    </tbody>
+  </table>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>tableControls({ table: '#rx', search: '#q', sort: '#sort' });</script>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends 'auth/base.html' %}
+{% block title %}Log in{% endblock %}
+{% block heading %}Log in{% endblock %}
+{% block body %}
+<form method="post" action="{{ url_for('auth.login') }}" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="next" value="{{ next }}">
+  <fieldset class="roles">
+    <legend>I am a</legend>
+    <label><input type="radio" name="role" value="patient" {% if role == 'patient' %}checked{% endif %}> Patient</label>
+    <label><input type="radio" name="role" value="doctor" {% if role == 'doctor' %}checked{% endif %}> Doctor</label>
+  </fieldset>
+  <label>Email<input type="email" name="email" value="{{ email }}" autocomplete="email" required autofocus></label>
+  <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+  <button type="submit">Log in</button>
+</form>
+{% endblock %}
+{% block foot %}New patient? <a href="{{ url_for('auth.signup') }}">Create an account</a><br>
+Doctor without a password yet? <a href="{{ url_for('auth.activate') }}">Activate your account</a>{% endblock %}
