@@ -1,16 +1,15 @@
 """Chat routes.
 
-    GET  /chat               the chat page
+    GET  /chat               the chat page (/chat?new=1 starts a new conversation)
     GET  /api/chat/history   messages so far, to redraw the page after a reload
     POST /api/chat           send a message, get the assistant's reply
-    POST /api/chat/reset     start a new conversation
 
 Patients only. The patient id always comes from the login session
 (current_user()), never from the request or the model.
 """
 import logging
 
-from flask import Blueprint, jsonify, render_template, request, session
+from flask import Blueprint, jsonify, redirect, render_template, request, session, url_for
 
 from backend.security import current_user, patient_required
 
@@ -42,9 +41,20 @@ def _current_conversation(patient_id, create=False):
     return conv
 
 
+def _forget_conversation():
+    session.pop("chat_conversation_id", None)
+    session.pop("chat_title", None)  # shown under Recents in the sidebar
+
+
 @chat_bp.get("/chat")
 @patient_required
 def chat_page():
+    if "new" in request.args:
+        _forget_conversation()
+        return redirect(url_for("chat.chat_page"))
+    if _current_conversation(me()) is None:
+        # e.g. the server restarted and the conversation is gone
+        _forget_conversation()
     try:
         patient = get_procedures().get_patient_context(me()) or {}
     except Exception:
@@ -73,6 +83,8 @@ def chat_send():
         return jsonify(error=f"Please keep messages under {MAX_MESSAGE_LENGTH} characters."), 400
 
     conv = _current_conversation(me(), create=True)
+    if not session.get("chat_title"):
+        session["chat_title"] = text if len(text) <= 40 else text[:37].rstrip() + "..."
     if not conv.lock.acquire(blocking=False):
         return jsonify(error="Still working on your last message."), 409
     try:
@@ -84,10 +96,3 @@ def chat_send():
         return jsonify(error="Something went wrong. Please try again."), 500
     finally:
         conv.lock.release()
-
-
-@chat_bp.post("/api/chat/reset")
-@patient_required
-def chat_reset():
-    session.pop("chat_conversation_id", None)
-    return jsonify(ok=True)

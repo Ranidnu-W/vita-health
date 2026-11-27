@@ -27,6 +27,26 @@ def me():
     return current_user()['patient_id']
 
 
+@bp.app_context_processor
+def sidebar_info():
+    """Insurance plan and upcoming visit count for the sidebar on every patient page."""
+    user = current_user()
+    if not user or user['role'] != 'patient':
+        return {}
+    try:
+        info = query_one('patient', """
+            SELECT (SELECT GROUP_CONCAT(DISTINCT pt.provider_name ORDER BY pt.provider_name SEPARATOR ', ')
+                      FROM Insurance i JOIN Plan_type pt ON pt.plan_type_id = i.plan_type_id
+                     WHERE i.patient_id = %s AND i.start_date <= CURDATE()
+                       AND (i.end_date IS NULL OR i.end_date >= CURDATE())) AS plan,
+                   (SELECT COUNT(*) FROM Appointment
+                     WHERE patient_id = %s AND status = 'Scheduled' AND date >= CURDATE()) AS upcoming
+        """, (user['patient_id'], user['patient_id']))
+    except pymysql.MySQLError:
+        info = None
+    return {'sidebar': info or {}}
+
+
 # ===================================================================== appointments
 
 @bp.get('/patient/appointments')

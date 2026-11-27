@@ -73,6 +73,27 @@
     messages.appendChild(el);
     chat.classList.add("has-messages");
     input.placeholder = "Reply to Vita...";
+    showTitle(text);
+  }
+
+  // First message becomes the chat's title in the top bar and under Recents
+  // in the sidebar (the server saves the same title for the next page load).
+  function showTitle(text) {
+    const topTitle = document.querySelector(".topbar-title");
+    if (!topTitle || topTitle.textContent.trim()) return;
+    const short = text.length > 40 ? text.slice(0, 37).trimEnd() + "..." : text;
+    topTitle.textContent = short;
+    if (!document.querySelector(".side a.recent")) {
+      const sect = document.createElement("div");
+      sect.className = "sect";
+      sect.textContent = "Recents";
+      const link = document.createElement("a");
+      link.className = "recent on";
+      link.href = "/chat";
+      link.textContent = short;
+      const me = document.querySelector(".side .me");
+      me.before(sect, link);
+    }
   }
 
   function addAssistant() {
@@ -259,34 +280,6 @@
   });
   document.querySelectorAll("#suggestions button").forEach((b) =>
     b.addEventListener("click", () => send(b.dataset.text)));
-  document.getElementById("new-chat").addEventListener("click", async () => {
-    if (busy) return;
-    // JSON body: the app's CSRF check only lets JSON POSTs through without a form token.
-    await fetch("/api/chat/reset", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: "{}",
-    });
-    messages.innerHTML = "";
-    chat.classList.remove("has-messages");
-    input.placeholder = "Describe how you're feeling...";
-    input.focus();
-  });
-
-  const emergencyBtn = document.getElementById("emergency-btn");
-  const emergencyPanel = document.getElementById("emergency-panel");
-  emergencyBtn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    emergencyPanel.hidden = !emergencyPanel.hidden;
-    emergencyBtn.setAttribute("aria-expanded", String(!emergencyPanel.hidden));
-  });
-  document.addEventListener("click", (e) => {
-    if (!emergencyPanel.hidden && !emergencyPanel.contains(e.target)) {
-      emergencyPanel.hidden = true;
-      emergencyBtn.setAttribute("aria-expanded", "false");
-    }
-  });
-
   autosize();
   loadHistory();
 })();

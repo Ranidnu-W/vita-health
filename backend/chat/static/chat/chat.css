@@ -13,28 +13,10 @@
 }
 /* The chat scrolls inside its own area, so the page body itself doesn't. */
 .body:has(> .chat) { padding: 0; overflow: hidden; gap: 0; }
-.chat svg, .chat-actions svg {
+.chat svg {
   width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8;
   stroke-linecap: round; stroke-linejoin: round; flex: none;
 }
-
-/* header buttons */
-.chat-actions { margin-left: auto; display: flex; gap: 8px; align-items: center; }
-.emergency-wrap { position: relative; }
-.btn.emergency {
-  display: inline-flex; align-items: center; gap: 8px; border-color: rgba(255, 107, 107, .5);
-  color: #ff9b9b; background: none; white-space: nowrap;
-}
-.btn.emergency:hover { background: rgba(255, 107, 107, .08); border-color: var(--danger); }
-.btn.emergency svg { width: 15px; height: 15px; }
-.emergency-panel {
-  position: absolute; right: 0; top: calc(100% + 8px); z-index: 20; width: 320px; padding: 14px 16px;
-  border: 1px solid rgba(255, 107, 107, .5); border-radius: 12px; background: var(--panel);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, .45); font-size: 13px; line-height: 1.5; color: #c9d4ce;
-}
-.emergency-panel strong { color: #ff9b9b; display: block; margin-bottom: 6px; font-size: 14px; }
-.emergency-panel p { margin: 0 0 6px; }
-.emergency-panel .emergency-note { color: var(--muted); font-size: 12px; margin: 0; }
 
 .scroll { flex: 1; overflow-y: auto; padding: 28px 24px 12px; }
 .messages, .composer-wrap { max-width: 780px; margin: 0 auto; width: 100%; }
@@ -155,8 +137,7 @@
 .disclaimer { text-align: center; color: var(--faint); font-size: 12px; margin: 10px 0 0; }
 
 @media (max-width: 1000px) {
-  .chat { height: calc(100vh - 160px); }
+  .chat { height: calc(100vh - 120px); }
   .welcome h2 { font-size: 24px; }
   .packet-row { grid-template-columns: 1fr; gap: 2px; }
-  .chat-actions { flex-wrap: wrap; justify-content: flex-end; }
 }
