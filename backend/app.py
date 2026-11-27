@@ -16,6 +16,7 @@ from flask import Flask, redirect, url_for
 
 from backend import db, security
 from backend.auth import bp as auth_bp
+from backend.chat import chat_bp
 from backend.patient import bp as patient_bp
 from backend.security import current_user, home_for
 
@@ -45,7 +46,7 @@ def create_app():
     db.init_app(app)
     security.init_app(app)
     app.register_blueprint(auth_bp)
-    # app.register_blueprint(chat_bp)      Deyon
+    app.register_blueprint(chat_bp)
     # app.register_blueprint(doctor_bp)    Jacob
     app.register_blueprint(patient_bp)
 

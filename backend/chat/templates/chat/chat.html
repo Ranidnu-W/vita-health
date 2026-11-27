@@ -1,0 +1,55 @@
+{% extends 'patient/base.html' %}
+{% block heading %}Assistant{% endblock %}
+{% block sub %}Tell Vita how you're feeling. It books you with an in-network doctor and sends them a care packet.{% endblock %}
+{% block actions %}
+<div class="chat-actions">
+  <button type="button" class="btn" id="new-chat">New chat</button>
+  <div class="emergency-wrap">
+    <button type="button" class="btn emergency" id="emergency-btn" aria-expanded="false" aria-controls="emergency-panel">
+      <svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>
+      Emergency? Call 911
+    </button>
+    <div class="emergency-panel" id="emergency-panel" hidden>
+      <strong>If this is an emergency, call 911 from your phone now.</strong>
+      <p>Or go to the nearest emergency room. Don't wait for a reply in this chat.</p>
+      <p>Signs to act on right away: chest pain or pressure, trouble breathing, face drooping, arm weakness, slurred speech, severe bleeding, or thoughts of harming yourself.</p>
+      <p class="emergency-note">This site can't place calls.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block body %}
+<link rel="stylesheet" href="{{ url_for('chat.static', filename='chat/chat.css') }}">
+<div class="chat" id="chat" data-login-url="{{ url_for('auth.login', next='/chat') }}">
+  <section class="scroll" id="scroll">
+    <div class="welcome">
+      <img src="{{ url_for('chat.static', filename='chat/logo.svg') }}" alt="" class="welcome-logo" id="logo">
+      <h2>Hi {{ patient.first_name or session.name or 'there' }}, how are you feeling?</h2>
+      <p>Tell <strong>Vita</strong> what's going on. It'll ask a few questions, match you with an
+        in-network doctor, and send them a <strong>care packet</strong> before your visit.</p>
+    </div>
+    <div class="messages" id="messages"></div>
+  </section>
+
+  <div class="composer-wrap">
+    <form class="composer" id="composer">
+      <textarea id="input" rows="1" maxlength="2000" placeholder="Describe how you're feeling..." aria-label="Message" autofocus></textarea>
+      <div class="composer-bar">
+        <span class="context-pill"><span class="dot"></span>Using your profile{% if patient.active_plans %}, {{ patient.active_plans }}{% endif %} and allergies</span>
+        <button type="submit" class="send" id="send" aria-label="Send">
+          <svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+        </button>
+      </div>
+    </form>
+    <div class="suggestions" id="suggestions">
+      <button type="button" data-text="I have some symptoms I'd like to get checked.">I have symptoms</button>
+      <button type="button" data-text="I'd like to book an appointment.">Book an appointment</button>
+      <button type="button" data-text="I'm not sure what kind of doctor I need.">Which doctor do I need?</button>
+    </div>
+    <p class="disclaimer">Vita is an AI assistant, not a doctor. It doesn't give diagnoses. Your doctor does.</p>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('chat.static', filename='chat/chat.js') }}"></script>
+{% endblock %}

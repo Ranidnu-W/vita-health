@@ -28,6 +28,8 @@ backend/
   db.py                Database connections, one MySQL user per part of the app
   security.py          Login checks, role checks, CSRF protection
   auth.py              Login, signup, doctor activation, logout
+  patient.py           Patient pages
+  chat/                AI assistant page and the code that calls the chat procedures
 frontend/
   doctor_UI/           Doctor pages
 ```
@@ -60,7 +62,7 @@ Each team member runs their own local copy of the database. The `.sql` files in 
 ## Running the App
 
 1. Install Python 3.10 or newer, then from the repo root run `pip install -r requirements.txt`.
-2. Copy `.env.example` to `.env` and fill in the database host, the passwords for the MySQL users from `security.sql`, and a `SECRET_KEY`. Never commit `.env`.
+2. Copy `.env.example` to `.env` and fill in the database host, the passwords for the MySQL users from `security.sql`, a `SECRET_KEY`, and an `LLM_API_KEY` for the chat (see `backend/chat/README.md`). Never commit `.env`.
 3. Run `flask --app backend.app run` and open http://127.0.0.1:5000.
 
 Demo logins: any patient or doctor email from `seed_data.sql` with the password `VitaDemo2026!`. Doctor 15 (kevin.brooks@vita-example.com, license TEST-MD-1015) has no account yet, to try the doctor activation page.
