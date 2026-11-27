@@ -179,8 +179,12 @@ CREATE TABLE Appointment (
     time TIME NOT NULL,
     reason VARCHAR(255),
     status VARCHAR(20) NOT NULL DEFAULT 'Scheduled',   -- Scheduled, Completed, Cancelled
+    -- 1 for an active appointment, NULL once it is cancelled (set by the database, never inserted).
+    -- A UNIQUE key allows any number of NULLs, so a cancelled appointment no longer blocks its slot.
+    active_flag TINYINT GENERATED ALWAYS AS (IF(status = 'Cancelled', NULL, 1)) STORED,
     CONSTRAINT appointment_appointment_id_pk PRIMARY KEY (appointment_id),
-    CONSTRAINT appointment_doctor_date_time_uk UNIQUE (doctor_id, date, time),
+    -- A doctor can have only one active (non-cancelled) appointment per date and time.
+    CONSTRAINT appointment_doctor_date_time_uk UNIQUE (doctor_id, date, time, active_flag),
     CONSTRAINT appointment_patient_id_fk FOREIGN KEY (patient_id) REFERENCES Patient(patient_id),
     CONSTRAINT appointment_doctor_id_fk FOREIGN KEY (doctor_id) REFERENCES Doctor(doctor_id)
 );

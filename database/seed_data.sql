@@ -217,11 +217,13 @@ VALUES
 (13, 13, '2026-11-18', '13:00:00', 'Oncology screening consultation', 'Scheduled'),
 (14, 14, '2026-10-30', '14:30:00', 'Neurological consultation for dizziness', 'Cancelled'),
 (15, 1, '2026-11-19', '10:00:00', 'Cardiology evaluation for elevated blood pressure', 'Scheduled');
--- Additional insurance acceptance for Doctor 1
+-- Additional insurance acceptance for Doctor 1, and a plan for Doctor 15
+-- (without one, no patient is in-network for Doctor 15 and the chat can never book them)
 INSERT INTO DoctorInsurancePlan
 (doctor_id, plan_type_id)
 VALUES
-(1, 15);
+(1, 15),
+(15, 15);
 
 -- Populate the CarePacket table with 15 synthetic records
 INSERT INTO CarePacket

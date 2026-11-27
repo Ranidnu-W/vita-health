@@ -145,7 +145,7 @@ BEGIN
     END IF;
 END$$
 
--- checks for doctor availability. Returns 0 if booked and 1 if free
+-- checks for doctor availability. Returns 0 if booked and 1 if free (cancelled appointments don't count)
 CREATE FUNCTION fn_is_doctor_available (
     p_doctor_id INT,
     p_date      DATE,
@@ -161,7 +161,8 @@ BEGIN
       FROM Appointment
      WHERE doctor_id = p_doctor_id
        AND `date` = p_date
-       AND `time` = p_time;
+       AND `time` = p_time
+       AND status <> 'Cancelled';   -- a cancelled appointment frees its slot
 
     RETURN IF(v_count = 0, 1, 0);
 END$$
