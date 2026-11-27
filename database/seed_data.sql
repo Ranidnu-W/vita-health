@@ -225,6 +225,68 @@ VALUES
 (1, 15),
 (15, 15);
 
+-- Wider insurance acceptance so the chat can find an in-network doctor for every patient.
+-- Before this, most patients matched exactly one doctor, and patients 4 and 8 (adults)
+-- only matched pediatricians, so they could not book anyone.
+-- Primary care (Internal Medicine 3 and 15, Family Medicine 12) accepts every plan,
+-- and every doctor accepts MetroCare (plan 1).
+INSERT INTO DoctorInsurancePlan
+(doctor_id, plan_type_id)
+VALUES
+(3, 1),
+(3, 2),
+(3, 4),
+(3, 5),
+(3, 6),
+(3, 7),
+(3, 8),
+(3, 9),
+(3, 10),
+(3, 11),
+(3, 12),
+(3, 13),
+(3, 14),
+(3, 15),
+(12, 1),
+(12, 2),
+(12, 3),
+(12, 4),
+(12, 5),
+(12, 6),
+(12, 7),
+(12, 8),
+(12, 9),
+(12, 10),
+(12, 11),
+(12, 13),
+(12, 14),
+(12, 15),
+(15, 1),
+(15, 2),
+(15, 3),
+(15, 4),
+(15, 5),
+(15, 6),
+(15, 7),
+(15, 8),
+(15, 9),
+(15, 10),
+(15, 11),
+(15, 12),
+(15, 13),
+(15, 14),
+(2, 1),
+(4, 1),
+(5, 1),
+(6, 1),
+(7, 1),
+(8, 1),
+(9, 1),
+(10, 1),
+(11, 1),
+(13, 1),
+(14, 1);
+
 -- Populate the CarePacket table with 15 synthetic records
 INSERT INTO CarePacket
 (appointment_id, symptoms, ai_summary, urgency_level)
