@@ -1,6 +1,7 @@
 {% extends 'patient/base.html' %}
 {% block topbar_title %}{{ session.chat_title or '' }}{% endblock %}
 {% block pagehead %}{% endblock %}
+{% block body_class %}chat-body{% endblock %}
 {% block body %}
 <link rel="stylesheet" href="{{ url_for('chat.static', filename='chat/chat.css') }}">
 <div class="chat" id="chat" data-login-url="{{ url_for('auth.login', next='/chat') }}">

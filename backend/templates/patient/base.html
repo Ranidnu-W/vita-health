@@ -9,70 +9,80 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='patient.css') }}">
 </head>
 <body>
-{% set icons = {
-  'plus': '<path d="M12 5v14M5 12h14"/>',
-  'calendar': '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
-  'pill': '<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/>',
-  'card': '<rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 10h20"/>',
-  'person': '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
-  'logout': '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
-  'phone': '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',
-} %}
-{% macro icon(name, size=18) %}<svg class="ic" width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" aria-hidden="true">{{ icons[name]|safe }}</svg>{% endmacro %}
 {% set name_parts = (session.name or 'Patient').split() %}
 <div class="app">
   <nav class="side" aria-label="Main">
-    <div class="brand"><img src="{{ url_for('static', filename='logo.svg') }}" alt="" class="brand-logo"><span>Vita <small>Health</small></span></div>
+    <div class="brand"><img src="{{ url_for('static', filename='logo.svg') }}" alt=""><b>Vita <span>Health</span></b></div>
 
-    <a class="newchat" href="/chat?new=1"><span class="plus">{{ icon('plus', 16) }}</span>New chat</a>
+    <a class="newchat" href="/chat?new=1">
+      <span class="plus"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>
+      New chat
+    </a>
 
-    <div class="nav">
-    {% for key, label, href, ic in [('Appointments', 'Appointments', url_for('patient.appointments'), 'calendar'),
-                                    ('Prescriptions', 'Prescriptions', url_for('patient.prescriptions'), 'pill'),
-                                    ('Payments', 'Payments', url_for('patient.payments'), 'card'),
-                                    ('Account', 'Patient Profile', url_for('patient.account'), 'person')] %}
-      <a href="{{ href }}"{% if key == active %} class="on" aria-current="page"{% endif %}>{{ icon(ic) }}{{ label }}
-        {%- if key == 'Appointments' and sidebar.upcoming %}<span class="count-badge">{{ sidebar.upcoming }} upcoming</span>{% endif %}</a>
-    {% endfor %}
-    </div>
+    <a class="link {% if active == 'Appointments' %}on{% endif %}" href="{{ url_for('patient.appointments') }}">
+      <svg viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+      Appointments
+      {% if sidebar.upcoming %}<span class="upcoming">{{ sidebar.upcoming }} upcoming</span>{% endif %}
+    </a>
+    <a class="link {% if active == 'Prescriptions' %}on{% endif %}" href="{{ url_for('patient.prescriptions') }}">
+      <svg viewBox="0 0 24 24"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg>
+      Prescriptions
+    </a>
+    <a class="link {% if active == 'Payments' %}on{% endif %}" href="{{ url_for('patient.payments') }}">
+      <svg viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 10h20"/></svg>
+      Payments
+    </a>
+    <a class="link {% if active == 'Account' %}on{% endif %}" href="{{ url_for('patient.account') }}">
+      <svg viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      Patient Profile
+    </a>
 
     {% if session.chat_title %}
     <div class="sect">Recents</div>
-    <a href="/chat" class="recent{% if active == 'Assistant' %} on{% endif %}">{{ session.chat_title }}</a>
+    <a class="recent {% if active == 'Assistant' %}on{% endif %}" href="/chat">{{ session.chat_title }}</a>
     {% endif %}
 
     <div class="me">
-      <div class="me-av">{{ name_parts[0][0] }}{{ name_parts[-1][0] if name_parts|length > 1 else '' }}</div>
+      <div class="me-av">{{ name_parts[0][0] }}{% if name_parts|length > 1 %}{{ name_parts[-1][0] }}{% endif %}</div>
       <div class="me-who">
         <b>{{ session.name }}</b>
         <small>Patient{% if sidebar.plan %} · {{ sidebar.plan }}{% endif %}</small>
       </div>
       <form method="post" action="{{ url_for('auth.logout') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button type="submit" class="logout" title="Log out" aria-label="Log out">{{ icon('logout', 16) }}</button>
+        <button type="submit" class="logout" title="Log out">
+          <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+        </button>
       </form>
     </div>
   </nav>
+
   <main>
     <div class="topbar">
       <div class="topbar-title">{% block topbar_title %}{{ active }}{% endblock %}</div>
       <div class="sos-wrap">
-        <button type="button" class="sos" id="sos-btn" aria-expanded="false" aria-controls="sos-panel">{{ icon('phone', 14) }}Emergency? Call 911</button>
+        <button type="button" class="sos" id="sos-btn">
+          <svg viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+          Emergency? Call 911
+        </button>
+        <!-- Only shows a reminder. This site does not place calls. -->
         <div class="sos-panel" id="sos-panel" hidden>
           <strong>If this is an emergency, call 911 from your phone now.</strong>
           <p>Or go to the nearest emergency room. Don't wait for a reply in the chat.</p>
           <p>Signs to act on right away: chest pain or pressure, trouble breathing, face drooping, arm weakness, slurred speech, severe bleeding, or thoughts of harming yourself.</p>
-          <p class="sos-note">This site can't place calls.</p>
+          <p class="note">This site can't place calls.</p>
         </div>
       </div>
     </div>
+
     {% block pagehead %}
     <div class="page-head">
       <div><h1>{% block heading %}{% endblock %}</h1><p>{% block sub %}{% endblock %}</p></div>
       {% block actions %}{% endblock %}
     </div>
     {% endblock %}
-    <div class="body">
+
+    <div class="body {% block body_class %}{% endblock %}">
       {% with messages = get_flashed_messages(with_categories=true) %}
         {% for cat, msg in messages %}<p class="flash {{ cat }}" role="status">{{ msg }}</p>{% endfor %}
       {% endwith %}
@@ -124,18 +134,16 @@ function tableControls({ table, search, filter, filterKey, sort }) {
   [search, filter, sort].filter(Boolean).forEach(s => $(s).addEventListener('input', apply));
   apply();
 }
-/* Emergency button: only shows a reminder panel. It does not call anyone. */
-(() => {
-  const btn = $('#sos-btn'), panel = $('#sos-panel');
-  btn.addEventListener('click', e => {
-    e.stopPropagation();
-    panel.hidden = !panel.hidden;
-    btn.setAttribute('aria-expanded', String(!panel.hidden));
-  });
-  document.addEventListener('click', e => {
-    if (!panel.hidden && !panel.contains(e.target)) { panel.hidden = true; btn.setAttribute('aria-expanded', 'false'); }
-  });
-})();
+/* Emergency button: opens and closes the reminder panel. */
+const sosBtn = $('#sos-btn');
+const sosPanel = $('#sos-panel');
+sosBtn.addEventListener('click', function (e) {
+  e.stopPropagation();
+  sosPanel.hidden = !sosPanel.hidden;
+});
+document.addEventListener('click', function (e) {
+  if (!sosPanel.contains(e.target)) sosPanel.hidden = true;
+});
 </script>
 {% block scripts %}{% endblock %}
 </body>
