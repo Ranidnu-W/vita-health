@@ -76,11 +76,12 @@
     showTitle(text);
   }
 
-  // First message becomes the chat's title in the top bar and under Recents
-  // in the sidebar (the server saves the same title for the next page load).
+  // The first real message (3+ words, so not just "hi") becomes the chat's title
+  // in the top bar and under Recents. The server saves the same title.
   function showTitle(text) {
     const topTitle = document.querySelector(".topbar-title");
     if (!topTitle || topTitle.textContent.trim()) return;
+    if (text.split(/\s+/).length < 3) return;
     const short = text.length > 40 ? text.slice(0, 37).trimEnd() + "..." : text;
     topTitle.textContent = short;
     if (!document.querySelector(".side a.recent")) {

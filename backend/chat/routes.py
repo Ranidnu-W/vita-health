@@ -83,7 +83,8 @@ def chat_send():
         return jsonify(error=f"Please keep messages under {MAX_MESSAGE_LENGTH} characters."), 400
 
     conv = _current_conversation(me(), create=True)
-    if not session.get("chat_title"):
+    # Name the chat after the first real message (skip short ones like "hi").
+    if not session.get("chat_title") and len(text.split()) >= 3:
         session["chat_title"] = text if len(text) <= 40 else text[:37].rstrip() + "..."
     if not conv.lock.acquire(blocking=False):
         return jsonify(error="Still working on your last message."), 409
