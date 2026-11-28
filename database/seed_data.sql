@@ -443,36 +443,37 @@ VALUES
  
 -- Milestone 4: Populate the Account table with 15 patient records and 15 doctor records
 -- Plaintext demo passwords for testing 
--- patient 1: eK0hDDlg2sxaMIskjzcr1PH9
--- patient 2: GpPkmZ6RyLC2CTmrSBc8JQLk
--- patient 3: haBdc0XnlHSr2txNuUQhdJA8
--- patient 4: TCxSANn2qL0pLaQ3WYRgfjqv
--- patient 5: y2XdVbvWZioNtyb71uGEWJtM
--- patient 6: j2KOleXLWByQToKHfl5hAtxR
--- patient 7: Cj8H8eEJ8GuJdovBkoN8wKKS
--- patient 8: 82ypzD1S7DcHSdu8HQY3xGcB
--- patient 9: 5g8ugF8d2RRaWZxn0o62B2Xz
--- patient 10: QF2KeHveWHbQPGv2TwThTqJb
--- patient 11: nJ8CcKYqS7f0klQ9eQHTaSlr
--- patient 12: 4xteFWHsHmvdhS1NsMghzBDS
--- patient 13: 1BWH3Bqamg53cvWj6BWe5kJd
--- patient 14: XB61HfosOFpggqcuQrrxVBe4
--- patient 15: B9h8COVTVsi5dnJZjUF1afci
--- doctor 1: 6nTKzIrQwqE2BRB5gdGyCO3d
--- doctor 2: sSZG6vK3Jbjz7NegOhuNxUXn
--- doctor 3: HymSiq10fcISFNwFKnuDCu9a
--- doctor 4: jdG014hsS6L7r9UkQNNoRjsZ
--- doctor 5: 0HODJrka0GskC8X5hdyC52aI
--- doctor 6: 3zCCEFeChaXIsM7aZwMtVff9
--- doctor 7: zpNW0qhODyefwUNnWvnzixQf
--- doctor 8: MMUcXfHDv2VsiOL12P3qU9Xq
--- doctor 9: xn8oSdqKANZciiTQGOefIDWM
--- doctor 10: Xf3UA6zo78pKilxKyyDqampv
--- doctor 11: kc7EnS4UavZ7xxkkrzDrAvAI
--- doctor 12: QTOnFOVffzE679xPsbmE2jTr
--- doctor 13: WBUTEWvrPpFFcr4gQX4wBYfa
--- doctor 14: faYRRgOKLhK23ypGFGmUwaAe
--- doctor 15: OMhX54pANq1zJjDrOeRUTh5R
+-- Patient 1: James : eK0hDDlg2sxaMIskjzcr1PH9
+-- Patient 2: Sarah : GpPkmZ6RyLC2CTmrSBc8JQLk
+-- Patient 3: Michael : haBdc0XnlHSr2txNuUQhdJA8
+-- Patient 4: Emily : TCxSANn2qL0pLaQ3WYRgfjqv
+-- Patient 5: Daniel : y2XdVbvWZioNtyb71uGEWJtM
+-- Patient 6: Jessica : j2KOleXLWByQToKHfl5hAtxR
+-- Patient 7: David : Cj8H8eEJ8GuJdovBkoN8wKKS
+-- Patient 8: Ashley : 82ypzD1S7DcHSdu8HQY3xGcB
+-- Patient 9: Christopher : 5g8ugF8d2RRaWZxn0o62B2Xz
+-- Patient 10: Amanda : QF2KeHveWHbQPGv2TwThTqJb
+-- Patient 11: Matthew : nJ8CcKYqS7f0klQ9eQHTaSlr
+-- Patient 12: Olivia : 4xteFWHsHmvdhS1NsMghzBDS
+-- Patient 13: Joshua : 1BWH3Bqamg53cvWj6BWe5kJd
+-- Patient 14: Sophia : XB61HfosOFpggqcuQrrxVBe4
+-- Patient 15: Ethan : B9h8COVTVsi5dnJZjUF1afci
+
+-- Doctor 1: Robert : 6nTKzIrQwqE2BRB5gdGyCO3d
+-- Doctor 2: Jennifer : sSZG6vK3Jbjz7NegOhuNxUXn
+-- Doctor 3: William : HymSiq10fcISFNwFKnuDCu9a
+-- Doctor 4: Elizabeth : jdG014hsS6L7r9UkQNNoRjsZ
+-- Doctor 5: Richard : 0HODJrka0GskC8X5hdyC52aI
+-- Doctor 6: Patricia : 3zCCEFeChaXIsM7aZwMtVff9
+-- Doctor 7: Charles : zpNW0qhODyefwUNnWvnzixQf
+-- Doctor 8: Rebecca : MMUcXfHDv2VsiOL12P3qU9Xq
+-- Doctor 9: Jonathan : xn8oSdqKANZciiTQGOefIDWM
+-- Doctor 10: Michelle : Xf3UA6zo78pKilxKyyDqampv
+-- Doctor 11: Anthony : kc7EnS4UavZ7xxkkrzDrAvAI
+-- Doctor 12: Laura : QTOnFOVffzE679xPsbmE2jTr
+-- Doctor 13: Steven : WBUTEWvrPpFFcr4gQX4wBYfa
+-- Doctor 14: Natalie : faYRRgOKLhK23ypGFGmUwaAe
+-- Doctor 15: Kevin : OMhX54pANq1zJjDrOeRUTh5R
 
 INSERT INTO Account (role, patient_id, password_hash) VALUES ('patient', 1, 'pbkdf2:sha256:1000000$6be04bb00e37a71142d34349968fddbe$4819b2fc6d8bf8c7b96123a2dfb57748bd7ca287dcb61c3293f6d18f7f8c7a95');
 INSERT INTO Account (role, patient_id, password_hash) VALUES ('patient', 2, 'pbkdf2:sha256:1000000$b8d5f81303743eda471c9496b93a4383$e5ac8899c35794379027dfaa9ff02215ad49bc0d80572e8fc212d46131c8d04f');
