@@ -19,27 +19,27 @@
       New chat
     </a>
 
-    <a class="link {% if active == 'Appointments' %}on{% endif %}" href="{{ url_for('patient.appointments') }}">
+    <a class="link {% if active == 'Appointments' %}on{% endif %}"{% if active == 'Appointments' %} aria-current="page"{% endif %} href="{{ url_for('patient.appointments') }}">
       <svg viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
       Appointments
       {% if sidebar.upcoming %}<span class="upcoming">{{ sidebar.upcoming }} upcoming</span>{% endif %}
     </a>
-    <a class="link {% if active == 'Prescriptions' %}on{% endif %}" href="{{ url_for('patient.prescriptions') }}">
+    <a class="link {% if active == 'Prescriptions' %}on{% endif %}"{% if active == 'Prescriptions' %} aria-current="page"{% endif %} href="{{ url_for('patient.prescriptions') }}">
       <svg viewBox="0 0 24 24"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg>
       Prescriptions
     </a>
-    <a class="link {% if active == 'Payments' %}on{% endif %}" href="{{ url_for('patient.payments') }}">
+    <a class="link {% if active == 'Payments' %}on{% endif %}"{% if active == 'Payments' %} aria-current="page"{% endif %} href="{{ url_for('patient.payments') }}">
       <svg viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 10h20"/></svg>
       Payments
     </a>
-    <a class="link {% if active == 'Account' %}on{% endif %}" href="{{ url_for('patient.account') }}">
+    <a class="link {% if active == 'Account' %}on{% endif %}"{% if active == 'Account' %} aria-current="page"{% endif %} href="{{ url_for('patient.account') }}">
       <svg viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
       Patient Profile
     </a>
 
     {% if session.chat_title %}
     <div class="sect">Recents</div>
-    <a class="recent {% if active == 'Assistant' %}on{% endif %}" href="/chat">{{ session.chat_title }}</a>
+    <a class="recent {% if active == 'Assistant' %}on{% endif %}"{% if active == 'Assistant' %} aria-current="page"{% endif %} href="/chat">{{ session.chat_title }}</a>
     {% endif %}
 
     <div class="me">
