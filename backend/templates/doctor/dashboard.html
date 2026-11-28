@@ -1,0 +1,832 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>Dashboard · Vita Health</title>
+
+<link rel="stylesheet" href="{{ url_for('static', filename='shared.css') }}">
+
+<style>
+  .body{
+    flex:1;
+    overflow:auto;
+    padding:20px 24px;
+    display:flex;
+    flex-direction:column;
+    gap:16px
+  }
+
+  .stats{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:16px
+  }
+
+  .stat{
+    display:flex;
+    flex-direction:column;
+    gap:4px
+  }
+
+  .stat .n{
+    font-size:28px;
+    font-weight:700
+  }
+
+  .stat.next{
+    border-color:var(--accent)
+  }
+
+  .stat.next .n{
+    color:var(--accent)
+  }
+
+  .two{
+    display:grid;
+    grid-template-columns:minmax(0,3fr) minmax(0,2fr);
+    gap:16px;
+    align-items:start
+  }
+
+  .list{
+    list-style:none;
+    margin:0;
+    padding:0
+  }
+
+  .list li{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    padding:10px 0;
+    border-top:1px solid var(--line)
+  }
+
+  .list li:first-child{
+    border-top:0
+  }
+
+  .list .t{
+    width:76px;
+    font-size:13px;
+    color:var(--muted);
+    flex:none
+  }
+
+  .list .m{
+    flex:1;
+    min-width:0
+  }
+
+  .list .m b{
+    display:block
+  }
+
+  .list .m small{
+    color:var(--muted)
+  }
+
+  .list li.past{
+    opacity:.55
+  }
+
+  .list a{
+    color:inherit;
+    text-decoration:none;
+    display:flex;
+    align-items:center;
+    gap:12px;
+    width:100%
+  }
+
+  .list a:hover b{
+    text-decoration:underline
+  }
+
+  .empty{
+    color:var(--muted);
+    font-size:13px;
+    margin:0
+  }
+
+  @media(max-width:1000px){
+    .stats,.two{
+      grid-template-columns:1fr
+    }
+  }
+
+  #side { display:flex; flex-direction:column; }
+  #side .me { margin-top:auto; display:flex; align-items:center; gap:10px; }
+  #side .me-who { flex:1; min-width:0; }
+  #side .doctor-logout-form { margin:0; flex-shrink:0; }
+  #side .logout { display:flex; align-items:center; justify-content:center; background:transparent; border:0; color:var(--muted); padding:6px; border-radius:6px; cursor:pointer; }
+  #side .logout svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+  #side .logout:hover { color:var(--text); background:rgba(128,128,128,.12); }
+
+</style>
+</head>
+
+<body>
+
+<div class="app">
+
+  <nav class="side" id="side" aria-label="Main"></nav>
+
+  <main>
+
+    <div class="page-head">
+
+      <div>
+        <h1 id="hello">Dashboard</h1>
+        <p id="date"></p>
+      </div>
+
+      <a class="btn primary" id="toCal" href="/calendar">
+        Open calendar
+      </a>
+
+    </div>
+
+    <div class="body">
+
+      <div class="stats" id="stats"></div>
+
+      <div class="two">
+
+        <section class="card">
+
+          <h2>Today's schedule</h2>
+
+          <p>Your booked visits, earliest first.</p>
+
+          <ul class="list" id="visits">
+            <li>
+              <p class="empty">Loading appointments...</p>
+            </li>
+          </ul>
+
+        </section>
+
+        <section class="card">
+
+          <h2>Care packets</h2>
+
+          <p>Pre-visit summaries for scheduled appointments.</p>
+
+          <ul class="list" id="packets">
+            <li>
+              <p class="empty">Loading care packets...</p>
+            </li>
+          </ul>
+
+        </section>
+
+      </div>
+
+    </div>
+
+  </main>
+
+</div>
+
+<div id="toast" role="status"></div>
+<template id="doctorLogoutTemplate">
+  <form class="doctor-logout-form" method="post" action="{{ url_for('auth.logout') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="logout" title="Log out" aria-label="Log out">
+      <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+    </button>
+  </form>
+</template>
+
+
+
+<script src="{{ url_for('static', filename='shared.js') }}"></script>
+
+<script>
+
+/* =========================================================
+   1. API CONFIGURATION
+   ========================================================= */
+
+const CONFIG = {
+
+  useMock: false,
+
+  baseUrl: '',
+
+  routes: {
+
+    me: '/api/me',
+
+    dashboard: '/api/dashboard'
+
+  }
+
+};
+
+
+/* =========================================================
+   2. REAL BACKEND REQUESTS
+   ========================================================= */
+
+async function request(method, path) {
+
+  const response = await fetch(CONFIG.baseUrl + path, {
+
+    method: method,
+
+    credentials: 'same-origin',
+
+    headers: {
+      'Accept': 'application/json'
+    }
+
+  });
+
+  let data;
+
+  try {
+
+    data = await response.json();
+
+  } catch {
+
+    throw new Error(
+      `Invalid server response (${response.status})`
+    );
+
+  }
+
+  if (!response.ok) {
+
+    const error = new Error(
+
+      data.error ||
+
+      data.message ||
+
+      `Request failed (${response.status})`
+
+    );
+
+    error.status = response.status;
+
+    throw error;
+
+  }
+
+  return data;
+
+}
+
+
+const R = CONFIG.routes;
+
+
+const api = {
+
+  me: () => request('GET', R.me),
+
+  dashboard: () => request('GET', R.dashboard)
+
+};
+
+
+/* =========================================================
+   3. APPLICATION STATE
+   ========================================================= */
+
+const state = {
+
+  me: null,
+
+  data: null
+
+};
+
+
+/* =========================================================
+   4. FORMATTING HELPERS
+   ========================================================= */
+
+const clock = iso => {
+
+  if (!iso) return '—';
+
+  const value = new Date(iso);
+
+  if (Number.isNaN(value.getTime())) return '—';
+
+  return value.toLocaleTimeString([], {
+
+    hour: 'numeric',
+
+    minute: '2-digit'
+
+  });
+
+};
+
+
+function nextVisit() {
+
+  if (!state.data) return null;
+
+  const now = new Date();
+
+  return state.data.visits
+
+    .filter(v =>
+
+      v.status === 'Scheduled' &&
+
+      new Date(v.start) > now
+
+    )
+
+    .sort((a, b) => new Date(a.start) - new Date(b.start))[0]
+
+    || null;
+
+}
+
+
+function countdown(iso) {
+
+  const minutes = Math.max(
+
+    0,
+
+    Math.round((new Date(iso) - new Date()) / 60000)
+
+  );
+
+  if (!Number.isFinite(minutes)) return '—';
+
+  return minutes < 60
+
+    ? `${minutes} min`
+
+    : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+
+}
+
+
+/* =========================================================
+   5. RENDER DASHBOARD STATISTICS
+   ========================================================= */
+
+function renderStats() {
+
+  if (!state.data) return;
+
+  const { visits, packets } = state.data;
+
+  const nxt = nextVisit();
+
+
+  const activeVisits = visits.filter(
+
+    v => v.status !== 'Cancelled'
+
+  );
+
+
+  const remainingVisits = visits.filter(
+
+    v => v.status === 'Scheduled' &&
+
+         new Date(v.start) > new Date()
+
+  ).length;
+
+
+  const priorityPackets = packets.filter(
+
+    p => p.urgent
+
+  ).length;
+
+
+  $('#stats').innerHTML = `
+
+    <div class="card stat">
+
+      <span class="muted">
+        Visits today
+      </span>
+
+      <span class="n">
+        ${activeVisits.length}
+      </span>
+
+      <span class="muted">
+        ${remainingVisits} still to come
+      </span>
+
+    </div>
+
+
+    <div class="card stat">
+
+      <span class="muted">
+        Care packets
+      </span>
+
+      <span class="n">
+        ${packets.length}
+      </span>
+
+      <span class="muted">
+        ${priorityPackets} marked priority
+      </span>
+
+    </div>
+
+
+    <div class="card stat next">
+
+      <span class="muted">
+        Next visit in
+      </span>
+
+      <span class="n">
+        ${nxt ? countdown(nxt.start) : 'None'}
+      </span>
+
+      <span class="muted">
+
+        ${nxt
+
+          ? `${esc(nxt.patient_name)} · ${clock(nxt.start)}`
+
+          : 'Nothing else scheduled today'
+
+        }
+
+      </span>
+
+    </div>
+
+  `;
+
+}
+
+
+/* =========================================================
+   6. RENDER DOCTOR GREETING
+   ========================================================= */
+
+function renderGreeting() {
+
+  const hour = new Date().getHours();
+
+  const greeting = hour < 12
+
+    ? 'morning'
+
+    : hour < 18
+
+      ? 'afternoon'
+
+      : 'evening';
+
+
+  const name = state.me?.name || '';
+
+  const lastName = name
+
+    .replace(/^Dr\.?\s+/, '')
+
+    .trim()
+
+    .split(/\s+/)
+
+    .pop();
+
+
+  $('#hello').textContent = lastName
+
+    ? `Good ${greeting}, Dr. ${lastName}`
+
+    : `Good ${greeting}`;
+
+
+  $('#date').textContent = new Date().toLocaleDateString([], {
+
+    weekday: 'long',
+
+    month: 'long',
+
+    day: 'numeric',
+
+    year: 'numeric'
+
+  });
+
+}
+
+
+/* =========================================================
+   7. RENDER TODAY'S APPOINTMENTS
+   ========================================================= */
+
+function renderVisits() {
+
+  const activeVisits = state.data.visits
+
+    .filter(v => v.status !== 'Cancelled')
+
+    .sort((a, b) => new Date(a.start) - new Date(b.start));
+
+
+  if (!activeVisits.length) {
+
+    $('#visits').innerHTML = `
+
+      <li>
+
+        <p class="empty">
+          No visits booked today.
+        </p>
+
+      </li>
+
+    `;
+
+    return;
+
+  }
+
+
+  $('#visits').innerHTML = activeVisits.map(v => `
+
+    <li class="${v.status === 'Completed' ? 'past' : ''}">
+
+      <span class="t">
+
+        ${clock(v.start)}
+
+      </span>
+
+
+      <span class="m">
+
+        <b>
+          ${esc(v.patient_name || 'Unknown patient')}
+        </b>
+
+        <small>
+          ${esc(v.reason || 'No reason recorded')}
+        </small>
+
+      </span>
+
+
+      <span class="badge ${v.status === 'Scheduled' ? 'ok' : ''}">
+
+        ${esc(v.status || 'Unknown')}
+
+      </span>
+
+    </li>
+
+  `).join('');
+
+}
+
+
+/* =========================================================
+   8. RENDER CARE PACKETS
+   ========================================================= */
+
+function renderPackets() {
+
+  const packets = [...state.data.packets].sort(
+
+    (a, b) => Number(b.urgent) - Number(a.urgent)
+
+  );
+
+
+  if (!packets.length) {
+
+    $('#packets').innerHTML = `
+
+      <li>
+
+        <p class="empty">
+          No care packets available.
+        </p>
+
+      </li>
+
+    `;
+
+    return;
+
+  }
+
+
+  $('#packets').innerHTML = packets.map(p => `
+
+    <li>
+
+      <a href="/care-packets">
+
+        <span class="m">
+
+          <b>
+            ${esc(p.patient_name || 'Unknown patient')}
+          </b>
+
+          <small>
+            ${esc(p.chief_complaint || 'No concern recorded')}
+          </small>
+
+        </span>
+
+
+        ${p.urgent
+
+          ? '<span class="badge warn">Priority</span>'
+
+          : ''
+
+        }
+
+      </a>
+
+    </li>
+
+  `).join('');
+
+}
+
+
+/* =========================================================
+   9. RENDER COMPLETE DASHBOARD
+   ========================================================= */
+
+function render() {
+
+  if (!state.data) return;
+
+  renderGreeting();
+
+  renderStats();
+
+  renderVisits();
+
+  renderPackets();
+
+}
+
+
+/* =========================================================
+   10. LOAD DASHBOARD DATA
+   ========================================================= */
+
+async function loadDashboard() {
+
+  const data = await api.dashboard();
+
+  if (
+
+    !Array.isArray(data.visits) ||
+
+    !Array.isArray(data.packets)
+
+  ) {
+
+    throw new Error('Unexpected dashboard response.');
+
+  }
+
+  state.data = data;
+
+  render();
+
+}
+
+
+/* =========================================================
+   11. INITIALIZE PAGE
+   ========================================================= */
+
+
+function attachDoctorLogout() {
+  const side = document.getElementById('side');
+  if (side.querySelector('.doctor-logout-form')) return;
+  const footer = side.querySelector('.me');
+  const target = footer || side;
+  target.appendChild(document.getElementById('doctorLogoutTemplate').content.cloneNode(true));
+}
+
+(async () => {
+
+  renderSidebar('Dashboard');
+  attachDoctorLogout();
+
+  $('#toCal').href = '/calendar';
+
+  renderGreeting();
+
+
+  /* Retrieve authenticated doctor information. */
+
+  try {
+
+    state.me = await api.me();
+
+    setMe(state.me);
+    attachDoctorLogout();
+
+    renderGreeting();
+
+  } catch (error) {
+
+    setMe({
+
+      name: 'Signed in',
+
+      clinic: ''
+
+    });
+    attachDoctorLogout();
+
+    toast(
+
+      'Could not load doctor information: ' + error.message,
+
+      true
+
+    );
+
+  }
+
+
+  /* Retrieve real appointments and care packets. */
+
+  try {
+
+    await loadDashboard();
+
+
+    /* Update the appointment countdown every 30 seconds. */
+
+    setInterval(renderStats, 30000);
+
+  } catch (error) {
+
+    $('#stats').textContent =
+
+      'Dashboard statistics unavailable.';
+
+
+    $('#visits').innerHTML = `
+
+      <li>
+
+        <p class="empty">
+          Could not load appointments.
+        </p>
+
+      </li>
+
+    `;
+
+
+    $('#packets').innerHTML = `
+
+      <li>
+
+        <p class="empty">
+          Could not load care packets.
+        </p>
+
+      </li>
+
+    `;
+
+
+    toast(
+
+      'Could not load the dashboard: ' + error.message,
+
+      true
+
+    );
+
+  }
+
+})();
+
+</script>
+
+</body>
+</html>

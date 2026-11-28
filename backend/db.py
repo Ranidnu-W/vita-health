@@ -65,6 +65,10 @@ def query_one(kind, sql, params=()):
     rows = query(kind, sql, params)
     return rows[0] if rows else None
 
+def query_all(kind, sql, params=()):
+    """Run a SELECT and return all matching rows."""
+    return query(kind, sql, params)
+
 
 def execute(kind, sql, params=()):
     """Run an INSERT, UPDATE or DELETE and commit. Returns the new row id for inserts."""
@@ -79,7 +83,24 @@ def execute(kind, sql, params=()):
         conn.rollback()
         raise
 
+def execute_update(kind, sql, params=()):
+    """Run an UPDATE or DELETE and return affected rows."""
 
+    conn = get_conn(kind)
+
+    try:
+        with conn.cursor() as cur:
+            cur.execute(sql, params)
+            affected_rows = cur.rowcount
+
+        conn.commit()
+
+        return affected_rows
+
+    except Exception:
+        conn.rollback()
+        raise
+    
 def close_all(exc=None):
     for conn in g.pop('db_conns', {}).values():
         try:

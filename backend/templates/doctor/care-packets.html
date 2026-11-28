@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Care packets · Vita Health</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='shared.css') }}">
+<style>
+  .cols{flex:1;display:grid;grid-template-columns:260px minmax(0,1fr) 280px;min-height:0}
+  .col{overflow:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+  .col+.col{border-left:1px solid var(--line)}
+  .pk{display:flex;flex-direction:column;gap:3px;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+  .pk:hover{border-color:var(--muted)}
+  .pk[aria-current=true]{border-color:var(--accent);background:var(--appt,#1b2b25)}
+  .pk .top{display:flex;justify-content:space-between;gap:8px;align-items:center}
+  .pk small{color:var(--muted);font-size:12px}
+  .pk .st{font-size:12px;color:var(--accent)}
+  .pk .st.needs_review{color:var(--warn)}
+  .pk .st.reviewed{color:var(--muted)}
+  .who{display:flex;gap:12px;align-items:center}
+  .who h2{font-size:16px}
+  .notice{border:1px solid var(--warn);background:rgba(240,179,90,.08);border-radius:10px;padding:10px 12px;font-size:12px;line-height:1.5}
+  .quote{margin:10px 0;padding:12px;border-radius:10px;background:var(--bg);border:1px solid var(--line);font-size:15px;line-height:1.5}
+  .card h3{font-size:13px;margin:14px 0 6px}
+  .card ul{margin:0;padding-left:18px;line-height:1.6;color:var(--text)}
+  .card .when{font-size:12px;color:var(--muted)}
+  .rail h3{font-size:13px;margin-bottom:6px}
+  .rail section{padding-bottom:14px;border-bottom:1px solid var(--line)}
+  .rail section:last-child{border-bottom:0}
+  .rail ul{margin:0;padding-left:18px;line-height:1.6;font-size:13px}
+  .rail .none{color:var(--muted);font-size:13px}
+  .tl{list-style:none!important;padding:0!important;margin:0}
+  .tl li{display:flex;gap:10px;align-items:flex-start;padding:4px 0;font-size:13px}
+  .tl i{width:10px;height:10px;margin-top:5px;border-radius:50%;border:2px solid var(--muted);flex:none}
+  .tl li.done i{background:var(--accent);border-color:var(--accent)}
+  .tl small{display:block;color:var(--muted);font-size:11px}
+  @media(max-width:1000px){.cols{grid-template-columns:1fr}.col+.col{border-left:0;border-top:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="side" id="side" aria-label="Main"></nav>
+  <main>
+    <div class="page-head">
+      <div><h1>Care packets</h1><p>AI-assisted pre-visit information. Review before making clinical decisions.</p></div>
+      <button class="btn primary" id="export" disabled title="Export is not implemented">Export unavailable</button>
+    </div>
+    <div class="cols">
+      <div class="col" aria-label="Packets">
+        <input type="search" id="q" placeholder="Search patient or concern" aria-label="Search packets">
+        <div id="list" style="display:flex;flex-direction:column;gap:8px"></div>
+      </div>
+      <div class="col" id="detail" aria-live="polite"></div>
+      <div class="col rail" id="rail"></div>
+    </div>
+  </main>
+</div>
+<div id="toast" role="status"></div>
+
+<script src="{{ url_for('static', filename='shared.js') }}"></script>
+<script>
+/* Real Flask API */
+async function request(path) {
+  const res = await fetch(path, {credentials: 'same-origin', headers: {'Accept': 'application/json'}});
+  if (!res.ok) {
+    let message = `Request failed (${res.status})`;
+    try { message = (await res.json()).error || message; } catch {}
+    throw new Error(message);
+  }
+  return res.json();
+}
+const api = {
+  me: () => request('/api/me'),
+  list: q => request(`/api/care-packets?q=${encodeURIComponent(q)}`),
+  one: id => request(`/api/care-packets/${id}`)
+};
+
+/* ===== 3. STATE + HELPERS ===== */
+let listVersion = 0, packetVersion = 0;
+const state = { q: '', list: [], id: null, p: null };
+const LABEL = { needs_review: 'Priority', ready: 'Routine', reviewed: 'Reviewed' };
+const fmt = iso => !iso || Number.isNaN(new Date(iso).getTime()) ? 'Not recorded' : new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const bullets = a => a?.length ? `<ul>${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="muted">None recorded</p>';
+
+async function loadList() {
+  const version = ++listVersion;
+  try {
+    const rows = await api.list(state.q);
+    if (version !== listVersion) return;
+    if (!Array.isArray(rows)) throw new Error('Invalid packet list');
+    state.list = rows;
+    state.error = null;
+  } catch (e) {
+    if (version !== listVersion) return;
+    state.list = []; state.error = e.message;
+    toast('Could not load packets: ' + e.message, true);
+  }
+  if (!state.list.some(x => x.packet_id == state.id)) state.id = state.list[0]?.packet_id ?? null;
+  await loadPacket();
+}
+async function loadPacket() {
+  const version = ++packetVersion;
+  const id = state.id;
+  state.p = null; render();
+  if (id != null) {
+    try {
+      const packet = await api.one(id);
+      if (version !== packetVersion) return;
+      state.p = packet;
+    } catch (e) {
+      if (version !== packetVersion) return;
+      toast('Could not load packet: ' + e.message, true);
+    }
+  }
+  render();
+}
+
+/* ===== 4. RENDER ===== */
+function render() { renderList(); renderDetail(); renderRail(); $('#export').disabled = true; }
+
+function renderList() {
+  if (state.error) { $('#list').textContent = 'Could not load packets: ' + state.error; return; }
+  $('#list').innerHTML = state.list.length ? state.list.map(k => `
+    <button class="pk" data-id="${k.packet_id}" aria-current="${k.packet_id == state.id}">
+      <span class="top"><b>${esc(k.patient_name)}</b>${k.urgent ? '<span class="badge warn">Priority</span>' : ''}</span>
+      <small>${esc(k.chief_complaint)} · ${fmt(k.appointment_at)}</small>
+      <span class="st ${k.status}">${LABEL[k.status]}</span>
+    </button>`).join('') : '<p class="muted">No packets match your search.</p>';
+}
+
+function renderDetail() {
+  const p = state.p, box = $('#detail');
+  if (!p) { box.innerHTML = '<p class="muted">Select a packet to review.</p>'; return; }
+  const s = p.synthesis || {}, r = p.review;
+  box.innerHTML = `
+    <div class="who"><span class="avatar">${esc(initials(p.patient.name))}</span>
+      <div><h2>${esc(p.patient.name)}</h2><span class="muted">${p.patient.age} years · ${esc(p.patient.sex)} · Appointment ${fmt(p.appointment_at)}</span></div>
+      <span class="badge ${p.status === 'reviewed' ? 'ok' : 'warn'}" style="margin-left:auto">${LABEL[p.status]}</span></div>
+    <div class="notice">AI-generated content is not a diagnosis. It is meant for pre-visit preparation only. Verify symptoms, history and any need for escalation with the patient directly.</div>
+    <section class="card"><h2>Patient report</h2><div class="quote">“${esc(p.report?.text || "No report recorded")}”</div><span class="badge">Patient-reported</span></section>
+    <section class="card"><h2>AI synthesis</h2><div class="when">Generated ${fmt(s.generated_at)} · Pre-visit preparation only</div>
+      <p style="margin:10px 0 0;color:var(--text);line-height:1.5">${esc(s.summary || "No AI summary recorded")}</p>
+      <h3>Relevant chart context</h3>${bullets(s.chart_context)}
+      <h3>Clarify at consultation</h3>${bullets(s.clarify)}</section>
+    <section class="card"><h2>Clinician review</h2>
+      ${r ? `<p>Reviewed by ${esc(r.reviewed_by)} on ${fmt(r.reviewed_at)}.${r.note ? '<br>' + esc(r.note) : ''}</p>`
+          : `<p>Clinician review storage is not implemented.</p>`}
+      <div class="row" style="margin-top:10px">
+        <button class="btn primary" id="markReviewed" disabled>${r ? 'Reviewed' : 'Review unavailable'}</button>
+      </div></section>`;
+}
+
+function renderRail() {
+  const p = state.p, box = $('#rail');
+  if (!p) { box.innerHTML = ''; return; }
+  const events = [[p.chat_at, 'Patient chat with AI'], [p.synthesis?.generated_at, 'AI synthesis generated'], [p.appointment_at, 'Appointment']];
+  if (p.review) events.push([p.review.reviewed_at, 'Clinician review']);
+  const validEvents = events.filter(([at]) => at && !Number.isNaN(new Date(at).getTime()));
+  validEvents.sort((a, b) => new Date(a[0]) - new Date(b[0]));
+  box.innerHTML = `
+    <h2 style="font-size:14px">Added context</h2>
+    <section><h3>Prescriptions in the last 90 days</h3>${p.medications?.length ? `<ul>${p.medications.map(m => `<li>${esc(m.medication_name)} ${esc(m.dosage)} · ${esc(m.frequency)}</li>`).join('')}</ul>` : '<div class="none">None recorded</div>'}</section>
+    <section><h3>Allergies</h3>${p.allergies?.length ? `<ul>${p.allergies.map(a => `<li>${esc(a.name)} (${esc(a.severity)}): ${esc(a.reaction)}</li>`).join('')}</ul>` : '<div class="none">None recorded</div>'}</section>
+    <section><h3>Suggested questions</h3>${bullets(p.suggested_questions)}</section>
+    <section><h3>Patient timeline</h3><ul class="tl">${validEvents.map(([at, label]) => `<li class="${new Date(at) <= new Date() ? 'done' : ''}"><i></i><span>${label}<small>${fmt(at)}</small></span></li>`).join('')}</ul></section>`;
+}
+
+/* ===== 5. EVENTS ===== */
+$('#list').onclick = e => { const b = e.target.closest('.pk'); if (b) { state.id = +b.dataset.id; loadPacket(); } };
+let timer;
+$('#q').oninput = e => { clearTimeout(timer); timer = setTimeout(() => { state.q = e.target.value.trim(); loadList(); }, 250); };
+
+(async () => {
+  renderSidebar('Care packets');
+  try { setMe(await api.me()); } catch { setMe({ name: 'Signed in', clinic: '' }); }
+  await loadList();
+})();
+</script>
+</body>
+</html>

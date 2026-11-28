@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Profile · Vita Health</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='shared.css') }}">
+<style>
+  .tabs{display:flex;gap:4px;padding:0 24px;border-bottom:1px solid var(--line)}
+  .tabs a{padding:10px 12px;color:var(--muted);text-decoration:none;border-bottom:2px solid transparent}
+  .tabs a:hover{color:var(--text);border-bottom-color:var(--accent)}
+  .body{flex:1;overflow:auto;padding:20px 24px;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start;scroll-behavior:smooth}
+  .stack{display:flex;flex-direction:column;gap:16px}
+  .fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .fields .wide{grid-column:1/-1}
+  .who{display:flex;gap:12px;align-items:center;margin-bottom:14px}
+  .who b{font-size:15px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{text-align:left;color:var(--muted);font-weight:500;font-size:12px;padding:6px 8px}
+  td{padding:9px 8px;border-top:1px solid var(--line)}
+  th:last-child,td:last-child{text-align:right;width:80px}
+  .tools{display:flex;gap:10px;align-items:center;margin-bottom:10px}
+  .days{list-style:none;margin:0 0 12px;padding:0}
+  .days li{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
+  .days li:first-child{border-top:0}
+  .days li.closed{color:var(--muted)}
+  .drow{display:grid;grid-template-columns:120px 1fr 1fr;gap:8px;align-items:center;font-size:13px}
+  .drow label{display:flex;gap:8px;align-items:center}
+  @media(max-width:1000px){.body{grid-template-columns:1fr}.fields{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="side" id="side" aria-label="Main"></nav>
+  <main>
+    <div class="page-head">
+      <div><h1>Your clinical profile</h1><p>Manage your professional details and accepted insurance. Insurance changes save immediately.</p></div>
+      <button class="btn primary" id="save" disabled>Save profile</button>
+    </div>
+    <nav class="tabs" aria-label="Profile sections">
+      <a href="#pro">Professional details</a><a href="#avail">Availability</a><a href="#ins">Insurance</a><a href="#prefs">Booking preferences</a>
+    </nav>
+    <div class="body">
+      <div class="stack">
+        <section class="card" id="pro"></section>
+        <section class="card" id="ins"></section>
+      </div>
+      <div class="stack">
+        <section class="card" id="avail"></section>
+        <section class="card" id="prefs"></section>
+      </div>
+    </div>
+  </main>
+</div>
+
+
+<div id="toast" role="status"></div>
+
+<script src="{{ url_for('static', filename='shared.js') }}"></script>
+<script>
+/* Real Flask API */
+async function request(method, path, body) {
+  const options = {method, credentials: 'same-origin', headers: {'Accept': 'application/json'}};
+  if (body !== undefined) {
+    options.headers['Content-Type'] = 'application/json';
+    options.body = JSON.stringify(body);
+  }
+  const response = await fetch(path, options);
+  const data = await response.json().catch(() => null);
+  if (!response.ok || data === null) throw new Error(data?.error || data?.message || `Request failed (${response.status})`);
+  return data;
+}
+const api = {
+  me: () => request('GET', '/api/me'),
+  profile: () => request('GET', '/api/profile'),
+  saveProfile: doctor => request('PUT', '/api/profile', {doctor}),
+  hospitals: () => request('GET', '/api/hospitals'),
+  plans: () => request('GET', '/api/profile/insurance'),
+  setPlan: (id, accepted) => request('PUT', `/api/profile/insurance/${id}`, {accepted})
+};
+
+/* ===== 3. STATE + HELPERS ===== */
+const state = { profile: null, hospitals: [], plans: [], planQ: '', dirty: false };
+function setDirty(v) { state.dirty = v; $('#save').disabled = !v; }
+
+/* ===== 4. RENDER ===== */
+const DOCTOR_FIELDS = [['first_name', 'First name'], ['last_name', 'Last name'], ['specialty', 'Specialty'], ['hospital_id', 'Clinic or hospital', 'select'],
+  ['phone', 'Phone'], ['email', 'Email'], ['license_no', 'License number']];
+
+function renderPro() {
+  const d = state.profile.doctor;
+  const field = ([k, label, kind]) => `<label class="f ${kind === 'wide' ? 'wide' : ''}">${label}` + (kind === 'select'
+    ? `<select data-sec="doctor" data-k="${k}">${state.hospitals.map(h => `<option value="${h.hospital_id}" ${h.hospital_id == d[k] ? 'selected' : ''}>${esc(h.name)}</option>`).join('')}</select>`
+    : `<input data-sec="doctor" data-k="${k}" value="${esc(d[k] ?? '')}">`) + '</label>';
+  $('#pro').innerHTML = `<div class="who"><span class="avatar">${esc(initials(d.first_name + ' ' + d.last_name))}</span>
+    <div><b>Dr. ${esc(d.first_name)} ${esc(d.last_name)}</b><br><span class="muted">${esc(d.specialty)}</span></div>
+    ${d.verified ? '<span class="badge ok" style="margin-left:auto">License verified</span>' : ''}</div>
+    <h2>Professional information</h2><p>Professional details stored in your profile.</p>
+    <div class="fields">${DOCTOR_FIELDS.map(field).join('')}</div>`;
+}
+
+function renderPrefs() {
+  $('#prefs').innerHTML = '<h2>Booking preferences</h2><p>Not supported by the current database.</p>';
+}
+function renderAvail() {
+  $('#avail').innerHTML = '<h2>Weekly availability</h2><p>Working hours are not stored in the current database. Availability cannot be configured here yet.</p>';
+}
+
+function renderIns() {
+  const q = state.planQ.toLowerCase(), rows = state.plans.filter(p => p.provider_name.toLowerCase().includes(q)), n = state.plans.filter(p => p.accepted).length;
+  $('#ins').innerHTML = `<h2>Accepted insurance plans</h2><p>${n} of ${state.plans.length} plans accepted. Patients with these plans see you as in-network.</p>
+    <div class="tools"><input type="search" id="planQ" placeholder="Search plans" aria-label="Search plans" value="${esc(state.planQ)}"></div>
+    <table><thead><tr><th>Plan</th><th>Accepted</th></tr></thead><tbody>${rows.map(p => `<tr><td>${esc(p.provider_name)}</td>
+      <td><input type="checkbox" data-plan="${p.plan_type_id}" ${p.accepted ? 'checked' : ''} aria-label="Accept ${esc(p.provider_name)}"></td></tr>`).join('') || '<tr><td colspan="2" class="muted">No plans match.</td></tr>'}</tbody></table>`;
+}
+
+function renderSetup() {
+  const d = state.profile.doctor;
+  const steps = [['Professional details', ['first_name', 'last_name', 'specialty', 'hospital_id', 'email', 'license_no'].every(k => String(d[k] ?? '').trim())],
+    ['Insurance plans', state.plans.some(x => x.accepted)]];
+  if (!$('#sideExtra')) return;
+  const done = steps.filter(s => s[1]).length;
+  $('#sideExtra').innerHTML = `<div class="setup"><b>Profile setup · ${done} of ${steps.length}</b><div class="bar"><i style="width:${done / steps.length * 100}%"></i></div>
+    ${steps.map(([l, ok]) => `<div class="s ${ok ? 'done' : ''}"><span>${ok ? '✓' : '○'}</span>${l}</div>`).join('')}</div>`;
+}
+function render() { renderPro(); renderPrefs(); renderAvail(); renderIns(); renderSetup(); }
+
+/* ===== 5. EVENTS ===== */
+// Form fields (professional + preferences) are held in state until "Save profile".
+document.querySelector('.body').addEventListener('input', e => {
+  const { sec, k } = e.target.dataset;
+  if (sec === 'doctor' && state.profile) {
+    state.profile[sec][k] = k === 'hospital_id' ? Number(e.target.value) : e.target.value;
+    setDirty(true); renderSetup();
+  }
+  if (e.target.id === 'planQ') { state.planQ = e.target.value; const pos = e.target.selectionStart; renderIns(); const i = $('#planQ'); i.focus(); i.setSelectionRange(pos, pos); }
+});
+
+// Insurance toggles save immediately; revert if the server says no.
+$('#ins').addEventListener('change', async e => {
+  const id = e.target.dataset.plan; if (!id) return;
+  const plan = state.plans.find(p => p.plan_type_id == id), accepted = e.target.checked;
+  if (!plan) return;
+  e.target.disabled = true;
+  try { await api.setPlan(id, accepted); plan.accepted = accepted; toast(accepted ? 'Plan added' : 'Plan removed'); }
+  catch (err) { e.target.checked = !accepted; toast(err.message, true); }
+  renderIns(); renderSetup();
+});
+
+$('#save').onclick = async () => {
+  if (!state.profile) return;
+  const doctor = Object.fromEntries(DOCTOR_FIELDS.map(([k]) => [k, state.profile.doctor[k]]));
+  for (const k of ['first_name', 'last_name', 'specialty', 'email', 'license_no']) {
+    if (!String(doctor[k] ?? '').trim()) return toast(`${k.replaceAll('_', ' ')} is required`, true);
+  }
+  if (!state.hospitals.some(h => h.hospital_id == doctor.hospital_id)) return toast('Select a valid hospital', true);
+  $('#save').disabled = true;
+  try {
+    await api.saveProfile(doctor);
+    setDirty(false);
+    toast('Profile saved');
+    renderPro();
+    try { setMe(await api.me()); } catch (err) { toast('Profile saved, but could not refresh doctor information', true); }
+  } catch (err) { setDirty(true); toast(err.message, true); }
+};
+
+(async () => {
+  renderSidebar('Profile');
+  try {
+    const [profile, hospitals, plans, me] = await Promise.all([api.profile(), api.hospitals(), api.plans(), api.me()]);
+    Object.assign(state, { profile, hospitals, plans }); setMe(me); render();
+  } catch (e) { $('#pro').textContent = 'Could not load your profile.'; toast('Could not load your profile: ' + e.message, true); }
+})();
+</script>
+</body>
+</html>
