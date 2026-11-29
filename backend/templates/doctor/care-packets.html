@@ -34,6 +34,13 @@
   .tl i{width:10px;height:10px;margin-top:5px;border-radius:50%;border:2px solid var(--muted);flex:none}
   .tl li.done i{background:var(--accent);border-color:var(--accent)}
   .tl small{display:block;color:var(--muted);font-size:11px}
+  #recDlg{width:min(560px,92vw);max-height:80vh;overflow:auto}
+  .rec{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px}
+  .rec dl{margin:0}
+  .rec dt{font-size:11px;color:var(--muted);margin-top:10px}
+  .rec dt:first-child{margin-top:0}
+  .rec dd{margin:2px 0 0;line-height:1.5}
+  .rec dd.notes{white-space:pre-wrap}
   @media(max-width:1000px){.cols{grid-template-columns:1fr}.col+.col{border-left:0;border-top:1px solid var(--line)}}
 </style>
 </head>
@@ -43,7 +50,7 @@
   <main>
     <div class="page-head">
       <div><h1>Care packets</h1><p>AI-assisted pre-visit information. Review before making clinical decisions.</p></div>
-      <button class="btn primary" id="export" disabled title="Export is not implemented">Export unavailable</button>
+      <button class="btn primary" id="export" disabled>Export packet</button>
     </div>
     <div class="cols">
       <div class="col" aria-label="Packets">
@@ -55,6 +62,14 @@
     </div>
   </main>
 </div>
+
+<dialog id="recDlg" aria-labelledby="recTitle">
+  <form method="dialog">
+    <h2 style="font-size:15px" id="recTitle">Past records</h2>
+    <div id="recBody" style="display:flex;flex-direction:column;gap:10px"></div>
+    <div class="row"><button type="button" class="btn primary" id="exportRecords" disabled>Export records</button><button class="btn">Close</button></div>
+  </form>
+</dialog>
 <div id="toast" role="status"></div>
 
 <script src="{{ url_for('static', filename='shared.js') }}"></script>
@@ -69,18 +84,25 @@ async function request(path) {
   }
   return res.json();
 }
+/* GET /api/care-packets/:id/records -> [{diagnosis, treatment, notes}], newest visit first.
+   SELECT r.diagnosis, r.treatment, r.notes
+   FROM Record r JOIN Appointment a ON a.appointment_id = r.appointment_id
+   WHERE a.patient_id = ? ORDER BY a.date DESC, a.time DESC;
+   patient_id comes from the packet on the server. Select only these three columns. */
 const api = {
   me: () => request('/api/me'),
   list: q => request(`/api/care-packets?q=${encodeURIComponent(q)}`),
-  one: id => request(`/api/care-packets/${id}`)
+  one: id => request(`/api/care-packets/${id}`),
+  records: id => request(`/api/care-packets/${id}/records`)
 };
 
 /* ===== 3. STATE + HELPERS ===== */
-let listVersion = 0, packetVersion = 0;
+let listVersion = 0, packetVersion = 0, recordsVersion = 0;
 const state = { q: '', list: [], id: null, p: null };
 const LABEL = { needs_review: 'Priority', ready: 'Routine', reviewed: 'Reviewed' };
 const fmt = iso => !iso || Number.isNaN(new Date(iso).getTime()) ? 'Not recorded' : new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const bullets = a => a?.length ? `<ul>${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="muted">None recorded</p>';
+const orNone = v => v && String(v).trim() ? esc(v) : 'Not recorded';
 
 async function loadList() {
   const version = ++listVersion;
@@ -116,7 +138,7 @@ async function loadPacket() {
 }
 
 /* ===== 4. RENDER ===== */
-function render() { renderList(); renderDetail(); renderRail(); $('#export').disabled = true; }
+function render() { renderList(); renderDetail(); renderRail(); $('#export').disabled = !state.p; }
 
 function renderList() {
   if (state.error) { $('#list').textContent = 'Could not load packets: ' + state.error; return; }
@@ -131,7 +153,7 @@ function renderList() {
 function renderDetail() {
   const p = state.p, box = $('#detail');
   if (!p) { box.innerHTML = '<p class="muted">Select a packet to review.</p>'; return; }
-  const s = p.synthesis || {}, r = p.review;
+  const s = p.synthesis || {};
   box.innerHTML = `
     <div class="who"><span class="avatar">${esc(initials(p.patient.name))}</span>
       <div><h2>${esc(p.patient.name)}</h2><span class="muted">${p.patient.age} years · ${esc(p.patient.sex)} · Appointment ${fmt(p.appointment_at)}</span></div>
@@ -142,12 +164,9 @@ function renderDetail() {
       <p style="margin:10px 0 0;color:var(--text);line-height:1.5">${esc(s.summary || "No AI summary recorded")}</p>
       <h3>Relevant chart context</h3>${bullets(s.chart_context)}
       <h3>Clarify at consultation</h3>${bullets(s.clarify)}</section>
-    <section class="card"><h2>Clinician review</h2>
-      ${r ? `<p>Reviewed by ${esc(r.reviewed_by)} on ${fmt(r.reviewed_at)}.${r.note ? '<br>' + esc(r.note) : ''}</p>`
-          : `<p>Clinician review storage is not implemented.</p>`}
-      <div class="row" style="margin-top:10px">
-        <button class="btn primary" id="markReviewed" disabled>${r ? 'Reviewed' : 'Review unavailable'}</button>
-      </div></section>`;
+    <section class="card"><h2>Past records</h2>
+      <p style="margin:4px 0 10px;color:var(--muted);font-size:12px">Diagnoses, treatments and notes from this patient’s earlier visits.</p>
+      <button class="btn primary" id="viewRecords">View past records</button></section>`;
 }
 
 function renderRail() {
@@ -165,10 +184,52 @@ function renderRail() {
     <section><h3>Patient timeline</h3><ul class="tl">${validEvents.map(([at, label]) => `<li class="${new Date(at) <= new Date() ? 'done' : ''}"><i></i><span>${label}<small>${fmt(at)}</small></span></li>`).join('')}</ul></section>`;
 }
 
+/* Past records: only diagnosis, treatment and notes are ever shown. */
+const recordCard = r => `<article class="rec"><dl>
+  <dt>Diagnosis</dt><dd>${orNone(r.diagnosis)}</dd>
+  <dt>Treatment</dt><dd>${orNone(r.treatment)}</dd>
+  <dt>Notes</dt><dd class="notes">${orNone(r.notes)}</dd></dl></article>`;
+
+async function openRecords() {
+  const p = state.p; if (!p) return;
+  const version = ++recordsVersion;
+  $('#recTitle').textContent = `Past records · ${p.patient.name}`;
+  $('#recBody').innerHTML = '<p class="muted">Loading…</p>';
+  $('#exportRecords').disabled = true;
+  $('#recDlg').showModal();
+  try {
+    const rows = await api.records(state.id);
+    if (version !== recordsVersion) return;
+    if (!Array.isArray(rows)) throw new Error('Invalid records response');
+    $('#recBody').innerHTML = rows.length ? rows.map(recordCard).join('') : '<p class="muted">No past records on file for this patient.</p>';
+    $('#exportRecords').disabled = !rows.length;
+  } catch (e) {
+    if (version !== recordsVersion) return;
+    $('#recBody').innerHTML = `<p class="muted">Could not load records: ${esc(e.message)}</p>`;
+  }
+}
+
 /* ===== 5. EVENTS ===== */
 $('#list').onclick = e => { const b = e.target.closest('.pk'); if (b) { state.id = +b.dataset.id; loadPacket(); } };
 let timer;
 $('#q').oninput = e => { clearTimeout(timer); timer = setTimeout(() => { state.q = e.target.value.trim(); loadList(); }, 250); };
+$('#detail').onclick = e => { if (e.target.closest('#viewRecords')) openRecords(); };
+$('#recDlg').addEventListener('close', () => { recordsVersion++; });   // ignore a response that arrives after closing
+
+/* Export: fetch the PDF so a 403/404 shows a toast instead of navigating to a JSON error page. */
+async function download(path, btn) {
+  const label = btn.textContent; btn.disabled = true; btn.textContent = 'Preparing…';
+  try {
+    const res = await fetch(path, { credentials: 'same-origin' });
+    if (!res.ok) { let m = `Export failed (${res.status})`; try { m = (await res.json()).error || m; } catch {} throw new Error(m); }
+    const name = /filename="?([^"]+)"?/.exec(res.headers.get('Content-Disposition') || '')?.[1] || 'export.pdf';
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(await res.blob()), download: name });
+    document.body.append(a); a.click(); a.remove(); URL.revokeObjectURL(a.href);
+  } catch (e) { toast(e.message, true); }
+  btn.textContent = label; btn.disabled = false;
+}
+$('#export').onclick = e => { if (state.id != null) download(`/api/care-packets/${state.id}/export`, e.currentTarget); };
+$('#exportRecords').onclick = e => { if (state.id != null) download(`/api/care-packets/${state.id}/records/export`, e.currentTarget); };
 
 (async () => {
   renderSidebar('Care packets');

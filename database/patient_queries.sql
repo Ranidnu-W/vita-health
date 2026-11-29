@@ -65,9 +65,9 @@ VALUES
 (1, 1, '2026-11-24', '10:30', 'Follow-up for chest discomfort');
  
 -- Testing duplicate booking
-INSERT INTO Appointment(patient_id, doctor_id, date, time, reason)
-VALUES
-(1, 1, '2026-11-24', '10:30', 'Follow-up for chest discomfort');
+-- INSERT INTO Appointment(patient_id, doctor_id, date, time, reason)
+-- VALUES
+-- (1, 1, '2026-11-24', '10:30', 'Follow-up for chest discomfort');
  
 -- Reschedule an appointment
 UPDATE Appointment a

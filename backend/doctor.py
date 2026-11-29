@@ -7,9 +7,13 @@ doctor's ID from current_user().
 """
 
 from datetime import date, datetime, time, timedelta
+import logging
+from io import BytesIO
+from xml.sax.saxutils import escape
 
 from flask import (
     Blueprint,
+    Response,
     jsonify,
     request,
     g,
@@ -824,16 +828,351 @@ def review_care_packet(packet_id):
     ), 501
 
 
+
+
+log = logging.getLogger(__name__)
+
+PDF_UNAVAILABLE = (
+    "PDF export is unavailable: the 'reportlab' package "
+    "is not installed on the server."
+)
+
+
+# ----------------------------------------------------------
+# Helpers used only by the records and export routes
+# ----------------------------------------------------------
+
+def authorized_packet(packet_id):
+    """Return the packet (with patient details) only if it belongs to the
+    signed-in doctor, otherwise None. Every route below starts here."""
+
+    return query_one("doctor", """
+        SELECT
+            cp.packet_id,
+            cp.symptoms,
+            cp.ai_summary,
+            cp.urgency_level,
+            cp.created_at,
+            a.reason,
+            TIMESTAMP(a.date, a.time) AS appointment_at,
+            p.patient_id,
+            CONCAT(p.first_name, ' ', p.last_name) AS patient_name,
+            TIMESTAMPDIFF(YEAR, p.date_of_birth, CURDATE()) AS age,
+            p.gender
+
+        FROM CarePacket cp
+
+        JOIN Appointment a
+            ON a.appointment_id = cp.appointment_id
+
+        JOIN Patient p
+            ON p.patient_id = a.patient_id
+
+        WHERE cp.packet_id = %s
+          AND a.doctor_id = %s
+
+    """, (packet_id, me()))
+
+
+def patient_records(patient_id):
+    """Diagnosis, treatment and notes only, newest visit first.
+    Nothing else from Record or Appointment is ever returned."""
+
+    return query("doctor", """
+        SELECT
+            r.diagnosis,
+            r.treatment,
+            r.notes
+
+        FROM Record r
+
+        JOIN Appointment a
+            ON a.appointment_id = r.appointment_id
+
+        WHERE a.patient_id = %s
+
+        ORDER BY a.date DESC, a.time DESC
+
+    """, (patient_id,))
+
+
+def fmt_dt(value):
+    if isinstance(value, datetime):
+        return value.strftime("%b %d, %Y %I:%M %p")
+    return "Not recorded"
+
+
+def pdf_response(pdf_bytes, filename):
+    return Response(
+        pdf_bytes,
+        mimetype="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store"
+        }
+    )
+
+
+def build_pdf(title, meta_lines, sections):
+    """Build a simple PDF and return its bytes (None if reportlab is missing).
+
+    sections: [{"heading": str, "items": [(label_or_None, text), ...]}]
+    """
+
+    try:
+        from reportlab.lib import colors
+        from reportlab.lib.pagesizes import letter
+        from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+        from reportlab.lib.units import inch
+        from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
+
+    except ImportError:
+        return None
+
+    def markup(value):
+        # Paragraph parses mini-HTML, so escape first, then keep line breaks.
+        text = str(value).strip() if value is not None else ""
+
+        if not text:
+            return "Not recorded"
+
+        return (
+            escape(text)
+            .replace("\r\n", "\n")
+            .replace("\n", "<br/>")
+        )
+
+    styles = getSampleStyleSheet()
+
+    meta_style = ParagraphStyle(
+        "meta", parent=styles["Normal"], fontSize=10,
+        leading=14, textColor=colors.HexColor("#444444")
+    )
+
+    label_style = ParagraphStyle(
+        "label", parent=styles["Normal"], fontName="Helvetica-Bold",
+        fontSize=9, textColor=colors.HexColor("#555555"), spaceBefore=6
+    )
+
+    body_style = ParagraphStyle(
+        "body", parent=styles["Normal"], fontSize=10.5, leading=14
+    )
+
+    def footer(canvas, doc):
+        canvas.saveState()
+        canvas.setFont("Helvetica", 8)
+        canvas.setFillColor(colors.HexColor("#666666"))
+
+        canvas.drawString(
+            doc.leftMargin, 0.5 * inch,
+            f"Generated {datetime.now():%b %d, %Y %I:%M %p} · Vita Health · "
+            "AI-generated content is not a diagnosis."
+        )
+
+        canvas.drawRightString(
+            letter[0] - doc.rightMargin, 0.5 * inch,
+            f"Page {canvas.getPageNumber()}"
+        )
+
+        canvas.restoreState()
+
+    buffer = BytesIO()
+
+    doc = SimpleDocTemplate(
+        buffer, pagesize=letter, title=title,
+        leftMargin=0.9 * inch, rightMargin=0.9 * inch,
+        topMargin=0.8 * inch, bottomMargin=0.9 * inch
+    )
+
+    story = [Paragraph(escape(title), styles["Title"])]
+
+    for line in meta_lines:
+        story.append(Paragraph(markup(line), meta_style))
+
+    story.append(Spacer(1, 10))
+
+    for section in sections:
+
+        story.append(
+            Paragraph(escape(section["heading"]), styles["Heading2"])
+        )
+
+        for label, text in section["items"]:
+
+            if label:
+                story.append(Paragraph(escape(label), label_style))
+
+            story.append(Paragraph(markup(text), body_style))
+
+    doc.build(story, onFirstPage=footer, onLaterPages=footer)
+
+    return buffer.getvalue()
+
+
 # ==========================================================
-# EXPORT CARE PACKET
+# PAST RECORDS FOR A PATIENT (JSON, used by the dialog)
+# ==========================================================
+
+@doctor_bp.get("/api/care-packets/<int:packet_id>/records")
+def care_packet_records(packet_id):
+
+    packet = authorized_packet(packet_id)
+
+    if packet is None:
+        return jsonify(error="Care packet not found"), 404
+
+    return json_rows(patient_records(packet["patient_id"]))
+
+
+# ==========================================================
+# EXPORT CARE PACKET (PDF)
 # ==========================================================
 
 @doctor_bp.get("/api/care-packets/<int:packet_id>/export")
 def export_care_packet(packet_id):
 
-    return jsonify(
-        error="Care packet PDF export is not implemented."
-    ), 501
+    packet = authorized_packet(packet_id)
+
+    if packet is None:
+        return jsonify(error="Care packet not found"), 404
+
+    medications = query("doctor", """
+        SELECT DISTINCT
+            pr.medication_name,
+            pr.dosage,
+            pr.frequency
+
+        FROM Prescription pr
+
+        JOIN Record r
+            ON r.record_id = pr.record_id
+
+        JOIN Appointment a
+            ON a.appointment_id = r.appointment_id
+
+        WHERE a.patient_id = %s
+          AND a.date >= DATE_SUB(CURDATE(), INTERVAL 90 DAY)
+          AND a.date <= CURDATE()
+
+    """, (packet["patient_id"],))
+
+    allergies = query("doctor", """
+        SELECT
+            al.name,
+            pa.severity,
+            pa.reaction
+
+        FROM PatientAllergy pa
+
+        JOIN Allergy al
+            ON al.allergy_id = pa.allergy_id
+
+        WHERE pa.patient_id = %s
+
+    """, (packet["patient_id"],))
+
+    def med_line(m):
+        name = " ".join(
+            str(x) for x in (m["medication_name"], m["dosage"]) if x
+        )
+        return f"• {name} · {m['frequency']}" if m["frequency"] else f"• {name}"
+
+    def allergy_line(a):
+        detail = ", ".join(str(x) for x in (a["severity"],) if x)
+        reaction = f": {a['reaction']}" if a["reaction"] else ""
+        return f"• {a['name']}" + (f" ({detail})" if detail else "") + reaction
+
+    none = [(None, "None recorded")]
+
+    sections = [
+        {"heading": "Patient report",
+         "items": [(None, packet["symptoms"])]},
+
+        {"heading": "AI synthesis",
+         "items": [
+             ("Generated", fmt_dt(packet["created_at"])),
+             (None, packet["ai_summary"]),
+             ("Notice",
+              "AI-generated content is not a diagnosis. It is meant for "
+              "pre-visit preparation only. Verify symptoms, history and any "
+              "need for escalation with the patient directly.")
+         ]},
+
+        {"heading": "Prescriptions in the last 90 days",
+         "items": [(None, med_line(m)) for m in medications] or none},
+
+        {"heading": "Allergies",
+         "items": [(None, allergy_line(a)) for a in allergies] or none}
+    ]
+
+    meta = [
+        f"Patient: {packet['patient_name']}",
+        f"{packet['age']} years · {packet['gender']}",
+        f"Appointment: {fmt_dt(packet['appointment_at'])}",
+        "Urgency: " + (
+            "Priority" if packet["urgency_level"] == "Priority" else "Routine"
+        )
+    ]
+
+    if packet["reason"]:
+        meta.append(f"Reason: {packet['reason']}")
+
+    pdf = build_pdf("Care packet", meta, sections)
+
+    if pdf is None:
+        return jsonify(error=PDF_UNAVAILABLE), 503
+
+    log.info(
+        "EXPORT care_packet doctor_id=%s patient_id=%s packet_id=%s",
+        me(), packet["patient_id"], packet_id
+    )
+
+    return pdf_response(pdf, f"care-packet-{packet_id}.pdf")
+
+
+# ==========================================================
+# EXPORT PAST RECORDS (PDF): diagnosis, treatment, notes only
+# ==========================================================
+
+@doctor_bp.get("/api/care-packets/<int:packet_id>/records/export")
+def export_patient_records(packet_id):
+
+    packet = authorized_packet(packet_id)
+
+    if packet is None:
+        return jsonify(error="Care packet not found"), 404
+
+    rows = patient_records(packet["patient_id"])
+
+    if not rows:
+        return jsonify(error="No past records to export"), 404
+
+    sections = [
+        {"heading": f"Record {i}",
+         "items": [
+             ("Diagnosis", row["diagnosis"]),
+             ("Treatment", row["treatment"]),
+             ("Notes", row["notes"])
+         ]}
+        for i, row in enumerate(rows, start=1)
+    ]
+
+    meta = [
+        f"Patient: {packet['patient_name']}",
+        "Newest visit first"
+    ]
+
+    pdf = build_pdf("Past medical records", meta, sections)
+
+    if pdf is None:
+        return jsonify(error=PDF_UNAVAILABLE), 503
+
+    log.info(
+        "EXPORT records doctor_id=%s patient_id=%s packet_id=%s",
+        me(), packet["patient_id"], packet_id
+    )
+
+    return pdf_response(pdf, f"records-{packet_id}.pdf")
 
 
 # ==========================================================
@@ -899,6 +1238,22 @@ def update_profile():
     if not isinstance(doctor, dict):
         return jsonify(error="Invalid doctor details"), 400
 
+    # Support phone-only updates without requiring all professional fields.
+    if "phone" in doctor:
+        phone = doctor["phone"]
+        if phone is not None:
+            if not isinstance(phone, str):
+                return jsonify(error="Invalid phone number"), 400
+            phone = phone.strip() or None
+        if phone is not None and len(phone) > 30:
+            return jsonify(error="Phone number is too long"), 400
+        doctor["phone"] = phone
+        if set(doctor) == {"phone"}:
+            execute("doctor", """
+                UPDATE Doctor SET phone = %s WHERE doctor_id = %s
+            """, (phone, me()))
+            return jsonify(success=True, message="Phone number updated")
+
     required_fields = [
         "first_name",
         "last_name",
@@ -960,7 +1315,8 @@ def update_profile():
             specialty = %s,
             hospital_id = %s,
             phone = %s,
-            email = %s
+            email = %s,
+            license_no = %s
 
         WHERE doctor_id = %s
 
@@ -971,6 +1327,7 @@ def update_profile():
         hospital_id,
         doctor.get("phone"),
         doctor["email"],
+        doctor["license_no"],
         me()
     ))
 
@@ -1072,18 +1429,16 @@ def update_insurance_plan(plan_type_id):
 
     if accepted:
 
-        execute("doctor", """
-            INSERT INTO DoctorInsurancePlan (
-                doctor_id,
-                plan_type_id
-            )
+        try:
+            execute("doctor", """
+                INSERT INTO DoctorInsurancePlan (doctor_id, plan_type_id)
+                VALUES (%s, %s)
+            """, (me(), plan_type_id))
 
-            VALUES (%s, %s)
-
-            ON DUPLICATE KEY UPDATE
-                plan_type_id = VALUES(plan_type_id)
-
-        """, (me(), plan_type_id))
+        except IntegrityError as error:
+            # Already accepted is fine; anything else is a real error.
+            if not (error.args and error.args[0] == 1062):
+                raise
 
     else:
 

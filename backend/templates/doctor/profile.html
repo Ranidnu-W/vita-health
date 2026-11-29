@@ -87,6 +87,9 @@ function setDirty(v) { state.dirty = v; $('#save').disabled = !v; }
 const DOCTOR_FIELDS = [['first_name', 'First name'], ['last_name', 'Last name'], ['specialty', 'Specialty'], ['hospital_id', 'Clinic or hospital', 'select'],
   ['phone', 'Phone'], ['email', 'Email'], ['license_no', 'License number']];
 
+const READONLY = new Set(['first_name', 'last_name', 'specialty', 'hospital_id', 'email', 'license_no']);
+const EDITABLE = ['phone'];
+
 function renderPro() {
   const d = state.profile.doctor;
   const field = ([k, label, kind]) => `<label class="f ${kind === 'wide' ? 'wide' : ''}">${label}` + (kind === 'select'
