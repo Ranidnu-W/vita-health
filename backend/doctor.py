@@ -1224,7 +1224,6 @@ def get_profile():
 # ==========================================================
 # UPDATE DOCTOR PROFILE
 # ==========================================================
-
 @doctor_bp.put("/api/profile")
 def update_profile():
 
@@ -1238,108 +1237,85 @@ def update_profile():
     if not isinstance(doctor, dict):
         return jsonify(error="Invalid doctor details"), 400
 
-    # Support phone-only updates without requiring all professional fields.
-    if "phone" in doctor:
-        phone = doctor["phone"]
-        if phone is not None:
-            if not isinstance(phone, str):
-                return jsonify(error="Invalid phone number"), 400
-            phone = phone.strip() or None
-        if phone is not None and len(phone) > 30:
-            return jsonify(error="Phone number is too long"), 400
-        doctor["phone"] = phone
-        if set(doctor) == {"phone"}:
-            execute("doctor", """
-                UPDATE Doctor SET phone = %s WHERE doctor_id = %s
-            """, (phone, me()))
-            return jsonify(success=True, message="Phone number updated")
-
-    required_fields = [
+    allowed_fields = (
         "first_name",
         "last_name",
         "specialty",
         "hospital_id",
-        "email",
-        "license_no"
-    ]
+        "phone",
+        "email"
+    )
 
-    for field in required_fields:
+    updates = []
+    values = []
 
-        if not doctor.get(field):
-            return jsonify(
-                error=f"{field} is required"
-            ), 400
+    for field in allowed_fields:
 
-    for field in (
-        "first_name",
-        "last_name",
-        "specialty",
-        "email",
-        "license_no"
-    ):
-        if not isinstance(doctor[field], str):
-            return jsonify(
-                error=f"Invalid {field}"
-            ), 400
+        if field not in doctor:
+            continue
 
-        doctor[field] = doctor[field].strip()
+        value = doctor[field]
 
-        if not doctor[field]:
-            return jsonify(
-                error=f"{field} is required"
-            ), 400
+        if field == "hospital_id":
 
-    try:
-        hospital_id = int(doctor["hospital_id"])
+            try:
+                value = int(value)
+            except (ValueError, TypeError):
+                return jsonify(error="Invalid hospital"), 400
 
-    except (ValueError, TypeError):
-        return jsonify(error="Invalid hospital"), 400
+            hospital = query_one("doctor", """
+                SELECT hospital_id
+                FROM Hospital
+                WHERE hospital_id = %s
+            """, (value,))
 
-    hospital = query_one("doctor", """
-        SELECT hospital_id
+            if hospital is None:
+                return jsonify(error="Hospital not found"), 400
 
-        FROM Hospital
+        elif field == "phone":
 
-        WHERE hospital_id = %s
+            if value is not None:
 
-    """, (hospital_id,))
+                if not isinstance(value, str):
+                    return jsonify(error="Invalid phone number"), 400
 
-    if hospital is None:
-        return jsonify(error="Hospital not found"), 400
+                value = value.strip() or None
 
-    execute("doctor", """
+                if value and len(value) > 30:
+                    return jsonify(error="Phone number is too long"), 400
+
+        else:
+
+            if not isinstance(value, str) or not value.strip():
+                return jsonify(error=f"Invalid {field}"), 400
+
+            value = value.strip()
+
+        updates.append(f"{field} = %s")
+        values.append(value)
+
+    if not updates:
+        return jsonify(error="No editable fields provided"), 400
+
+    values.append(me())
+
+    sql = f"""
         UPDATE Doctor
-
-        SET first_name = %s,
-            last_name = %s,
-            specialty = %s,
-            hospital_id = %s,
-            phone = %s,
-            email = %s,
-            license_no = %s
-
+        SET {", ".join(updates)}
         WHERE doctor_id = %s
+    """
 
-    """, (
-        doctor["first_name"],
-        doctor["last_name"],
-        doctor["specialty"],
-        hospital_id,
-        doctor.get("phone"),
-        doctor["email"],
-        doctor["license_no"],
-        me()
-    ))
+    execute("doctor", sql, tuple(values))
 
     return jsonify(
         success=True,
-        message="Professional details updated",
+        message="Professional details updated successfully",
         unsupported_fields=[
+            "license_no",
             "office_address",
             "preferences"
         ]
     )
-
 
 # ==========================================================
 # HOSPITALS

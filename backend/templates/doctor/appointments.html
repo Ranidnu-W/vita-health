@@ -270,15 +270,13 @@ async function request(method, path, body = undefined) {
 const R = CONFIG.routes;
 
 const api = {
-
   me: () => request('GET', R.me),
 
   list: tab => request('GET', R[tab]),
 
-  cancel: id => request('POST', R.cancel(id)),
+  cancel: id => request('POST', R.cancel(id), {}),
 
   summary: id => request('GET', R.summary(id))
-
 };
 
 
