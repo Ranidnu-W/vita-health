@@ -1,29 +1,6 @@
-ALTER TABLE Plan_coverage
-DROP CONSTRAINT IF EXISTS plan_coverage_percent_ck;
-
-ALTER TABLE Appointment
-DROP CONSTRAINT IF EXISTS appointment_status_ck;
-
-ALTER TABLE Insurance
-DROP CONSTRAINT IF EXISTS insurance_dates_ck;
-
-ALTER TABLE Payment
-DROP CONSTRAINT IF EXISTS payment_amount_ck;
-
-ALTER TABLE Payment
-DROP CONSTRAINT IF EXISTS payment_method_ck;
-
-ALTER TABLE Payment
-DROP CONSTRAINT IF EXISTS payment_status_ck;
-
-ALTER TABLE CarePacket
-DROP CONSTRAINT IF EXISTS carepacket_urgency_ck;
-
-ALTER TABLE PatientAllergy
-DROP CONSTRAINT IF EXISTS patientallergy_severity_ck;
-
-ALTER TABLE Hospital
-DROP CONSTRAINT IF EXISTS hospital_capacity_ck;
+-- The CHECK constraints below are added to the tables schema.sql has just created.
+-- (DROP CONSTRAINT IF EXISTS was removed: MySQL 8 does not support it, and the
+-- constraints never exist yet on a fresh import.)
 
 -- checks percentage covered by a plan is within the 0 to 100 range
 ALTER TABLE Plan_coverage

@@ -104,16 +104,17 @@ GRANT SELECT ON vita_health.Patient TO 'vita_doctor'@'%';
 GRANT SELECT ON vita_health.PatientAllergy TO 'vita_doctor'@'%';
 GRANT SELECT ON vita_health.Allergy TO 'vita_doctor'@'%';
 
--- Own profile and the plans they accept.
+-- Own profile and the plans they accept. license_no stays read-only: it is what proves
+-- who a doctor is when they activate their account, so only the hospital (an admin) sets it.
 GRANT SELECT ON vita_health.Doctor TO 'vita_doctor'@'%';
-GRANT UPDATE (phone) ON vita_health.Doctor TO 'vita_doctor'@'%';
+GRANT UPDATE (first_name, last_name, specialty, hospital_id, phone, email) ON vita_health.Doctor TO 'vita_doctor'@'%';
 GRANT SELECT ON vita_health.Hospital TO 'vita_doctor'@'%';
 GRANT SELECT ON vita_health.Plan_type TO 'vita_doctor'@'%';
-GRANT SELECT, INSERT, DELETE ON vita_health.DoctorInsurancePlan TO 'vita_doctor'@'%';
+GRANT SELECT, INSERT, UPDATE, DELETE ON vita_health.DoctorInsurancePlan TO 'vita_doctor'@'%';
 
--- Schedule and care packets: mark visits completed or cancelled.
+-- Schedule and care packets: reschedule visits and mark them completed or cancelled.
 GRANT SELECT ON vita_health.Appointment TO 'vita_doctor'@'%';
-GRANT UPDATE (status) ON vita_health.Appointment TO 'vita_doctor'@'%';
+GRANT UPDATE (status, date, time) ON vita_health.Appointment TO 'vita_doctor'@'%';
 GRANT SELECT ON vita_health.CarePacket TO 'vita_doctor'@'%';
 
 -- Visit records and prescriptions. The triggers in advanced.sql still check
@@ -153,20 +154,20 @@ GRANT 'vita_dev_admin'     TO 'derrick_dev'@'%', 'anu_dev'@'%';  -- hosting, sec
 GRANT 'vita_dev_developer' TO 'jacob_dev'@'%';                   -- procedures, doctor pages
 GRANT 'vita_dev_readonly'  TO 'deyon_dev'@'%';                   -- chat works through vita_chat
 
--- Turn each person's role on automatically when they log in.
--- This statement is written differently on MariaDB and MySQL. The lines below are
--- for MariaDB (what phpMyAdmin on our machines runs). On a MySQL 8 server, comment
--- them out and use the single commented-out line after them instead.
-SET DEFAULT ROLE 'vita_dev_admin'     FOR 'derrick_dev'@'%';
-SET DEFAULT ROLE 'vita_dev_admin'     FOR 'anu_dev'@'%';
-SET DEFAULT ROLE 'vita_dev_developer' FOR 'jacob_dev'@'%';
-SET DEFAULT ROLE 'vita_dev_readonly'  FOR 'deyon_dev'@'%';
--- MySQL 8 only:
--- SET DEFAULT ROLE ALL TO 'derrick_dev'@'%', 'anu_dev'@'%', 'jacob_dev'@'%', 'deyon_dev'@'%';
+-- Turn each person's role on automatically when they log in (MySQL 8, our hosted server).
+-- This is the last statement in the file. On a MariaDB server (some local phpMyAdmin
+-- setups), it fails after everything above has already been applied; to set default
+-- roles there, run the commented-out MariaDB lines instead.
+SET DEFAULT ROLE ALL TO 'derrick_dev'@'%', 'anu_dev'@'%', 'jacob_dev'@'%', 'deyon_dev'@'%';
+-- MariaDB only:
+-- SET DEFAULT ROLE 'vita_dev_admin'     FOR 'derrick_dev'@'%';
+-- SET DEFAULT ROLE 'vita_dev_admin'     FOR 'anu_dev'@'%';
+-- SET DEFAULT ROLE 'vita_dev_developer' FOR 'jacob_dev'@'%';
+-- SET DEFAULT ROLE 'vita_dev_readonly'  FOR 'deyon_dev'@'%';
 
 
 -- =====================================================================
 -- Check the result
 -- =====================================================================
 -- SHOW GRANTS FOR 'vita_patient'@'%';
--- SHOW GRANTS FOR 'vita_dev_developer';
+-- SHOW GRANTS FOR 'jacob_dev'@'%' USING 'vita_dev_developer';

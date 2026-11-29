@@ -960,8 +960,7 @@ def update_profile():
             specialty = %s,
             hospital_id = %s,
             phone = %s,
-            email = %s,
-            license_no = %s
+            email = %s
 
         WHERE doctor_id = %s
 
@@ -972,7 +971,6 @@ def update_profile():
         hospital_id,
         doctor.get("phone"),
         doctor["email"],
-        doctor["license_no"],
         me()
     ))
 
