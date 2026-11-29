@@ -64,6 +64,54 @@
   .who b {
     font-size: 15px;
   }
+  #side {
+    display: flex;
+    flex-direction: column;
+  }
+
+  #side .me {
+      margin-top: auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+  }
+
+  #side .me-who {
+      flex: 1;
+      min-width: 0;
+  }
+
+  #side .doctor-logout-form {
+      margin: 0;
+      flex-shrink: 0;
+  }
+
+  #side .logout {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      border: 0;
+      color: var(--muted);
+      padding: 6px;
+      border-radius: 6px;
+      cursor: pointer;
+  }
+
+  #side .logout svg {
+      width: 18px;
+      height: 18px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+  }
+
+  #side .logout:hover {
+      color: var(--text);
+      background: rgba(128, 128, 128, .12);
+  }
 
   table {
     width: 100%;
@@ -144,6 +192,29 @@
 </div>
 
 <div id="toast" role="status"></div>
+<template id="doctorLogoutTemplate">
+    <form class="doctor-logout-form"
+          method="post"
+          action="{{ url_for('auth.logout') }}">
+
+        <input type="hidden"
+               name="csrf_token"
+               value="{{ csrf_token() }}">
+
+        <button type="submit"
+                class="logout"
+                title="Log out"
+                aria-label="Log out">
+
+            <svg viewBox="0 0 24 24">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                <path d="m16 17 5-5-5-5"/>
+                <path d="M21 12H9"/>
+            </svg>
+
+        </button>
+    </form>
+</template>
 
 <script src="{{ url_for('static', filename='shared.js') }}"></script>
 
@@ -597,6 +668,8 @@ $('#save').onclick = async () => {
 
       setMe(await api.me());
 
+      attachDoctorLogout();
+
     } catch (err) {
 
       toast(
@@ -616,12 +689,42 @@ $('#save').onclick = async () => {
 
 
 /* ==========================================================
+   LOGOUT FUNCTION
+   ========================================================== */
+
+function attachDoctorLogout() {
+
+  const side = document.getElementById('side');
+
+  if (!side) return;
+
+  const footer = side.querySelector('.me');
+
+  if (!footer) return;
+
+  const template = document.getElementById('doctorLogoutTemplate');
+
+  if (!template) return;
+
+  // Prevent duplicate logout buttons
+  if (footer.querySelector('.doctor-logout-form')) return;
+
+  footer.appendChild(
+    template.content.cloneNode(true)
+  );
+
+}
+
+
+/* ==========================================================
    INITIALIZE PAGE
    ========================================================== */
 
 (async () => {
 
   renderSidebar('Profile');
+
+  attachDoctorLogout();
 
   try {
 
@@ -641,9 +744,18 @@ $('#save').onclick = async () => {
 
     setMe(me);
 
+    attachDoctorLogout();
+
     render();
 
   } catch (e) {
+
+    setMe({
+      name: 'Signed in',
+      clinic: ''
+    });
+
+    attachDoctorLogout();
 
     $('#pro').textContent = 'Could not load your profile.';
 
@@ -651,6 +763,7 @@ $('#save').onclick = async () => {
       'Could not load your profile: ' + e.message,
       true
     );
+
   }
 
 })();
