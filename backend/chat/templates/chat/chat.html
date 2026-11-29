@@ -4,7 +4,7 @@
 {% block body_class %}chat-body{% endblock %}
 {% block body %}
 <link rel="stylesheet" href="{{ url_for('chat.static', filename='chat/chat.css') }}">
-<div class="chat" id="chat" data-login-url="{{ url_for('auth.login', next='/chat') }}">
+<div class="chat" id="chat" data-login-url="{{ url_for('auth.login', next='/chat') }}" data-profile-url="{{ url_for('patient.account') }}">
   <section class="scroll" id="scroll">
     <div class="welcome">
       <img src="{{ url_for('static', filename='logo.svg') }}" alt="" class="welcome-logo" id="logo">

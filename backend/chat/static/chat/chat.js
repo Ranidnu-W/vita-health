@@ -127,7 +127,21 @@
     if (card.type === "doctors") return doctorCards(card);
     if (card.type === "slots") return slotCard(card);
     if (card.type === "care_packet") return packetCard(card);
+    if (card.type === "profile_link") return profileLinkCard(card);
     return null;
+  }
+
+  // Button to the Patient Profile page, shown when the patient mentions a new allergy.
+  function profileLinkCard(card) {
+    const el = document.createElement("div");
+    el.className = "profile-link";
+    el.innerHTML = `
+      <div>
+        <div class="profile-link-title">Add ${esc(card.allergy || "your allergy")} to your profile</div>
+        <div class="profile-link-sub">Saved allergies are checked before any prescription.</div>
+      </div>
+      <a class="btn primary" href="${esc(chat.dataset.profileUrl)}">Open Patient Profile</a>`;
+    return el;
   }
 
   function doctorCards(card) {
