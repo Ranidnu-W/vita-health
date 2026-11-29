@@ -1,4 +1,4 @@
-USE vita_health;
+-- Run with the project database selected (the file never names it).
 
 -- Helpers (not exposed to vita_chat; procedures reach them via DEFINER rights)
 
@@ -369,8 +369,8 @@ DELIMITER ;
 
 -- Grants: EXECUTE on the five procedures and nothing else.
 -- The helper view/function are reached through the procedures' DEFINER rights.
-GRANT EXECUTE ON PROCEDURE vita_health.sp_list_specialties    TO 'vita_chat';
-GRANT EXECUTE ON PROCEDURE vita_health.sp_get_patient_context TO 'vita_chat';
-GRANT EXECUTE ON PROCEDURE vita_health.sp_find_doctors        TO 'vita_chat';
-GRANT EXECUTE ON PROCEDURE vita_health.sp_get_available_slots TO 'vita_chat';
-GRANT EXECUTE ON PROCEDURE vita_health.sp_book_appointment    TO 'vita_chat';
+GRANT EXECUTE ON PROCEDURE sp_list_specialties    TO 'vita_chat';
+GRANT EXECUTE ON PROCEDURE sp_get_patient_context TO 'vita_chat';
+GRANT EXECUTE ON PROCEDURE sp_find_doctors        TO 'vita_chat';
+GRANT EXECUTE ON PROCEDURE sp_get_available_slots TO 'vita_chat';
+GRANT EXECUTE ON PROCEDURE sp_book_appointment    TO 'vita_chat';

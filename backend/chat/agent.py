@@ -33,6 +33,10 @@ How a conversation usually goes:
 6. Call book_appointment. Write the summary for a doctor: main complaint, duration, severity, anything relevant from their allergies or what they've tried. Use Priority urgency when the patient should be seen within a few days (severe or quickly worsening symptoms that are not an emergency), otherwise Routine.
 7. The care packet can't be changed after booking, so don't offer to add things to it later. If the patient asks to book before answering your questions, book with what you have (unless something they said sounds like an emergency). If they share something new afterwards, suggest they mention it to the doctor at the visit.
 
+New allergies:
+- If the patient mentions an allergy that isn't in their profile, include it in the care packet summary when you book ("New allergy reported in chat: ...").
+- You can't change their profile. Tell them to add it on their Patient Profile page so it's saved for future visits and prescription checks, and call show_profile_link so they get a button to open that page. If they mention it after booking, also tell them to mention it to the doctor at the visit.
+
 Safety:
 - You are not a doctor. Never give a diagnosis or tell the patient what condition they have. You can say which kind of doctor is a good fit and why.
 - If the patient describes something that could be an emergency (chest pain or pressure, trouble breathing, signs of a stroke like face drooping, arm weakness or slurred speech, severe bleeding, fainting, thoughts of harming themselves or others, a severe allergic reaction, sudden worst-ever headache), tell them to call 911 or go to the nearest emergency room now. Don't book an appointment in that case.
@@ -41,7 +45,7 @@ Safety:
 Tool errors come back as JSON with an error code:
 - SLOT_TAKEN: someone else just took that time. Offer the next open times.
 - PATIENT_BUSY: the patient already has an appointment then. Offer other times.
-- NOT_IN_NETWORK or NO_ACTIVE_INSURANCE: explain plainly and suggest they check their insurance on the Account page.
+- NOT_IN_NETWORK or NO_ACTIVE_INSURANCE: explain plainly and suggest they check their insurance on the Patient Profile page.
 - INVALID_SLOT: the time isn't bookable (weekends, outside 9:00-16:30, or not on the half hour). Offer real open times.
 - Anything else: apologize briefly and suggest trying again, or using the Appointments page.
 
@@ -194,8 +198,8 @@ def send_message(conv, text):
                     "content": content,
                     "is_error": is_error,
                 })
-                if not is_error:
-                    events.append({"type": "activity", "label": ACTIVITY_LABELS.get(call.name, call.name)})
+                if not is_error and call.name in ACTIVITY_LABELS:
+                    events.append({"type": "activity", "label": ACTIVITY_LABELS[call.name]})
                 if card:
                     events.append(card)
             conv.messages.append({"role": "user", "content": results})

@@ -17,7 +17,7 @@
 --
 -- Developers get MySQL roles instead of the root account:
 --
---   vita_dev_admin      full control of vita_health, including GRANT (hosting
+--   vita_dev_admin      full control of the project database, including GRANT (hosting
 --                       and security owners)
 --   vita_dev_developer  read and write data, create and change procedures,
 --                       functions and triggers, but cannot change tables or grant
@@ -30,8 +30,10 @@
 -- The passwords below are placeholders. Before using this on the hosted
 -- server, replace every 'CHANGE_ME_...' value, and put the real ones only in
 -- each person's .env file, never in the repo.
-
-USE vita_health;
+--
+-- The grants never name the database: "ON Account" means the Account table and
+-- "ON *" means every table in whichever database is selected when this runs
+-- (vita_health locally, railway on the hosted server).
 
 -- =====================================================================
 -- Application users
@@ -50,81 +52,81 @@ REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'vita_auth'@'%', 'vita_patient'@'%', 'v
 
 -- vita_auth: login, signup, logout ------------------------------------
 -- Reads and writes accounts (password hash, failed logins, lockout).
-GRANT SELECT, INSERT, UPDATE ON vita_health.Account TO 'vita_auth'@'%';
+GRANT SELECT, INSERT, UPDATE ON Account TO 'vita_auth'@'%';
 -- Patient signup creates the Patient row; login looks patients up by email.
 GRANT SELECT (patient_id, first_name, last_name, email),
       INSERT (first_name, last_name, date_of_birth, gender, phone, email)
-      ON vita_health.Patient TO 'vita_auth'@'%';
+      ON Patient TO 'vita_auth'@'%';
 -- Doctors are added by the hospital, not by signup. A doctor activates their
 -- account by matching their email and license number, so vita_auth can read
 -- those columns but cannot add or change doctors.
 GRANT SELECT (doctor_id, first_name, last_name, email, license_no)
-      ON vita_health.Doctor TO 'vita_auth'@'%';
+      ON Doctor TO 'vita_auth'@'%';
 
 
 -- vita_patient: patient pages -----------------------------------------
 -- Profile: read all of it, change contact details only.
-GRANT SELECT ON vita_health.Patient TO 'vita_patient'@'%';
-GRANT UPDATE (first_name, last_name, gender, phone) ON vita_health.Patient TO 'vita_patient'@'%';
+GRANT SELECT ON Patient TO 'vita_patient'@'%';
+GRANT UPDATE (first_name, last_name, gender, phone) ON Patient TO 'vita_patient'@'%';
 
 -- Allergies: a patient keeps their own list up to date.
-GRANT SELECT ON vita_health.Allergy TO 'vita_patient'@'%';
-GRANT SELECT, INSERT, UPDATE, DELETE ON vita_health.PatientAllergy TO 'vita_patient'@'%';
+GRANT SELECT ON Allergy TO 'vita_patient'@'%';
+GRANT SELECT, INSERT, UPDATE, DELETE ON PatientAllergy TO 'vita_patient'@'%';
 
 -- Insurance: add, edit and remove their own policies.
-GRANT SELECT ON vita_health.Plan_type TO 'vita_patient'@'%';
-GRANT SELECT ON vita_health.Plan_coverage TO 'vita_patient'@'%';
-GRANT SELECT, INSERT, UPDATE, DELETE ON vita_health.Insurance TO 'vita_patient'@'%';
+GRANT SELECT ON Plan_type TO 'vita_patient'@'%';
+GRANT SELECT ON Plan_coverage TO 'vita_patient'@'%';
+GRANT SELECT, INSERT, UPDATE, DELETE ON Insurance TO 'vita_patient'@'%';
 
 -- Finding doctors and hospitals. license_no is left out on purpose.
 GRANT SELECT (doctor_id, hospital_id, first_name, last_name, email, phone, specialty)
-      ON vita_health.Doctor TO 'vita_patient'@'%';
-GRANT SELECT ON vita_health.Hospital TO 'vita_patient'@'%';
-GRANT SELECT ON vita_health.DoctorInsurancePlan TO 'vita_patient'@'%';
+      ON Doctor TO 'vita_patient'@'%';
+GRANT SELECT ON Hospital TO 'vita_patient'@'%';
+GRANT SELECT ON DoctorInsurancePlan TO 'vita_patient'@'%';
 
 -- Appointments: see them, and cancel by changing the status only.
 -- New bookings go through the chat's sp_book_appointment.
-GRANT SELECT ON vita_health.Appointment TO 'vita_patient'@'%';
-GRANT UPDATE (status) ON vita_health.Appointment TO 'vita_patient'@'%';
-GRANT SELECT ON vita_health.CarePacket TO 'vita_patient'@'%';
+GRANT SELECT ON Appointment TO 'vita_patient'@'%';
+GRANT UPDATE (status) ON Appointment TO 'vita_patient'@'%';
+GRANT SELECT ON CarePacket TO 'vita_patient'@'%';
 
 -- Medical history and prescriptions: read only. Only doctors write these.
-GRANT SELECT ON vita_health.Record TO 'vita_patient'@'%';
-GRANT SELECT ON vita_health.Prescription TO 'vita_patient'@'%';
-GRANT SELECT ON vita_health.Pharmacy TO 'vita_patient'@'%';
+GRANT SELECT ON Record TO 'vita_patient'@'%';
+GRANT SELECT ON Prescription TO 'vita_patient'@'%';
+GRANT SELECT ON Pharmacy TO 'vita_patient'@'%';
 
 -- Payments: see bills and pay them (method, policy used, status).
-GRANT SELECT ON vita_health.Payment TO 'vita_patient'@'%';
-GRANT UPDATE (insurance_id, method, status, date) ON vita_health.Payment TO 'vita_patient'@'%';
+GRANT SELECT ON Payment TO 'vita_patient'@'%';
+GRANT UPDATE (insurance_id, method, status, date) ON Payment TO 'vita_patient'@'%';
 
 
 -- vita_doctor: doctor pages -------------------------------------------
 -- Patient charts: read only, including allergies, which matter for prescribing.
-GRANT SELECT ON vita_health.Patient TO 'vita_doctor'@'%';
-GRANT SELECT ON vita_health.PatientAllergy TO 'vita_doctor'@'%';
-GRANT SELECT ON vita_health.Allergy TO 'vita_doctor'@'%';
+GRANT SELECT ON Patient TO 'vita_doctor'@'%';
+GRANT SELECT ON PatientAllergy TO 'vita_doctor'@'%';
+GRANT SELECT ON Allergy TO 'vita_doctor'@'%';
 
 -- Own profile and the plans they accept. license_no stays read-only: it is what proves
 -- who a doctor is when they activate their account, so only the hospital (an admin) sets it.
-GRANT SELECT ON vita_health.Doctor TO 'vita_doctor'@'%';
-GRANT UPDATE (first_name, last_name, specialty, hospital_id, phone, email) ON vita_health.Doctor TO 'vita_doctor'@'%';
-GRANT SELECT ON vita_health.Hospital TO 'vita_doctor'@'%';
-GRANT SELECT ON vita_health.Plan_type TO 'vita_doctor'@'%';
-GRANT SELECT, INSERT, UPDATE, DELETE ON vita_health.DoctorInsurancePlan TO 'vita_doctor'@'%';
+GRANT SELECT ON Doctor TO 'vita_doctor'@'%';
+GRANT UPDATE (first_name, last_name, specialty, hospital_id, phone, email) ON Doctor TO 'vita_doctor'@'%';
+GRANT SELECT ON Hospital TO 'vita_doctor'@'%';
+GRANT SELECT ON Plan_type TO 'vita_doctor'@'%';
+GRANT SELECT, INSERT, UPDATE, DELETE ON DoctorInsurancePlan TO 'vita_doctor'@'%';
 
 -- Schedule and care packets: reschedule visits and mark them completed or cancelled.
-GRANT SELECT ON vita_health.Appointment TO 'vita_doctor'@'%';
-GRANT UPDATE (status, date, time) ON vita_health.Appointment TO 'vita_doctor'@'%';
-GRANT SELECT ON vita_health.CarePacket TO 'vita_doctor'@'%';
+GRANT SELECT ON Appointment TO 'vita_doctor'@'%';
+GRANT UPDATE (status, date, time) ON Appointment TO 'vita_doctor'@'%';
+GRANT SELECT ON CarePacket TO 'vita_doctor'@'%';
 
 -- Visit records and prescriptions. The triggers in advanced.sql still check
 -- every insert and update (empty diagnosis, allergy conflicts).
-GRANT SELECT, INSERT, UPDATE ON vita_health.Record TO 'vita_doctor'@'%';
-GRANT SELECT, INSERT, UPDATE, DELETE ON vita_health.Prescription TO 'vita_doctor'@'%';
-GRANT SELECT ON vita_health.Pharmacy TO 'vita_doctor'@'%';
+GRANT SELECT, INSERT, UPDATE ON Record TO 'vita_doctor'@'%';
+GRANT SELECT, INSERT, UPDATE, DELETE ON Prescription TO 'vita_doctor'@'%';
+GRANT SELECT ON Pharmacy TO 'vita_doctor'@'%';
 
 -- Availability check from advanced.sql.
-GRANT EXECUTE ON FUNCTION vita_health.fn_is_doctor_available TO 'vita_doctor'@'%';
+GRANT EXECUTE ON FUNCTION fn_is_doctor_available TO 'vita_doctor'@'%';
 
 
 -- =====================================================================
@@ -135,13 +137,13 @@ CREATE ROLE IF NOT EXISTS 'vita_dev_admin';
 CREATE ROLE IF NOT EXISTS 'vita_dev_developer';
 CREATE ROLE IF NOT EXISTS 'vita_dev_readonly';
 
-GRANT ALL PRIVILEGES ON vita_health.* TO 'vita_dev_admin' WITH GRANT OPTION;
+GRANT ALL PRIVILEGES ON * TO 'vita_dev_admin' WITH GRANT OPTION;
 
 GRANT SELECT, INSERT, UPDATE, DELETE, EXECUTE, SHOW VIEW,
       CREATE ROUTINE, ALTER ROUTINE, TRIGGER, CREATE TEMPORARY TABLES
-      ON vita_health.* TO 'vita_dev_developer';
+      ON * TO 'vita_dev_developer';
 
-GRANT SELECT, SHOW VIEW ON vita_health.* TO 'vita_dev_readonly';
+GRANT SELECT, SHOW VIEW ON * TO 'vita_dev_readonly';
 
 -- One account per team member. Roles are matched to what each person works on;
 -- change them here if that changes.

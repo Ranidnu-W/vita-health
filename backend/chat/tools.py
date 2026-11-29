@@ -1,4 +1,5 @@
-"""The tools the assistant can use. Each one calls exactly one procedure.
+"""The tools the assistant can use. Each one calls exactly one procedure,
+except show_profile_link, which only shows a button and touches no data.
 
 The patient id never comes from the model. It is passed in from the Flask
 session by agent.py, so the assistant can only act for the logged-in patient.
@@ -80,7 +81,9 @@ TOOLS = [
                     "type": "string",
                     "description": (
                         "2 to 4 sentence pre-visit summary for the doctor: main complaint, "
-                        "duration, severity, relevant allergies, what the patient has tried. No diagnosis."
+                        "duration, severity, relevant allergies, what the patient has tried. "
+                        "If the patient mentioned an allergy that isn't in their profile, end with "
+                        "'New allergy reported in chat: ...'. No diagnosis."
                     ),
                 },
                 "urgency": {
@@ -90,6 +93,18 @@ TOOLS = [
                 },
             },
             ["doctor_id", "date", "time", "reason", "symptoms", "summary", "urgency"],
+        ),
+    },
+    {
+        "name": "show_profile_link",
+        "description": (
+            "Show the patient a button that opens their Patient Profile page, where they "
+            "can add an allergy themselves. Use it when the patient mentions an allergy "
+            "that isn't in their profile. It doesn't change anything. The button shows up below your reply."
+        ),
+        "input_schema": _schema(
+            {"allergy": {"type": "string", "description": "The allergy the patient mentioned, e.g. 'Penicillin'."}},
+            ["allergy"],
         ),
     },
 ]
@@ -192,6 +207,12 @@ def run_tool(name, tool_input, patient_id, state):
                 "allergies": patient.get("allergies"),
             }
             return json.dumps(booking), False, card
+
+        if name == "show_profile_link":
+            # Only shows a button on the page. The chat can't edit the profile.
+            allergy = str(tool_input.get("allergy", "")).strip()[:60]
+            card = {"type": "profile_link", "allergy": allergy}
+            return json.dumps({"shown": True}), False, card
 
         return json.dumps({"error": "UNKNOWN_TOOL", "message": f"No tool named {name}."}), True, None
 
