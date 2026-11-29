@@ -9,9 +9,7 @@
 -- Doctor 15 is left without an account so the doctor activation page can be tested with:
 --   email kevin.brooks@vita-example.com, license TEST-MD-1015
 --
--- Run after seed_data.sql.
-
-USE vita_health;
+-- Run after seed_data.sql, with the project database selected.
 
 INSERT INTO Account (role, patient_id, doctor_id, password_hash)
 VALUES

@@ -40,8 +40,8 @@ The project uses MySQL 8.0, run locally through MAMP and managed with phpMyAdmin
 
 1. Install [MAMP](https://www.mamp.info) (macOS) or [XAMPP](https://www.apachefriends.org) (Windows/Linux).
 2. Start the Apache and MySQL servers and open phpMyAdmin.
-3. Create a database named `vita_health`.
-4. Select `vita_health`, open the Import tab, and import the files from `database/` in this order:
+3. Create a database, for example `vita_health`. Any name works: the SQL files never name the database, so they run in whichever one you select (on the hosted server it is called `railway`).
+4. Select that database, open the Import tab, and import the files from `database/` in this order:
    1. `schema.sql`
    2. `seed_data.sql`
    3. `seed_accounts.sql`

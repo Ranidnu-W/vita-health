@@ -6,11 +6,10 @@
 -- Only the structure is here. Sample data goes in seed_data.sql,
 -- and triggers/procedures/functions go in advanced.sql.
 --
--- How to run: in phpMyAdmin, select the vita_health database and import this file.
+-- How to run: in phpMyAdmin, select the project database and import this file.
+-- The files never name the database, so they work in any database you select
+-- (vita_health locally, railway on the hosted server).
 -- It is safe to re-import any time; it drops the old tables first.
-
-CREATE DATABASE IF NOT EXISTS vita_health;
-USE vita_health;
 
 -- Drop in REVERSE creation order, so no table is dropped while another still references it.
 DROP TABLE IF EXISTS Account;          -- references Patient and Doctor, so it goes first
