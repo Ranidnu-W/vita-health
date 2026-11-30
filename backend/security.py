@@ -18,7 +18,6 @@ How other routes use it:
 import hmac
 import secrets
 from functools import wraps
-from urllib.parse import urlparse
 
 from flask import abort, current_app, jsonify, redirect, request, session, url_for
 
@@ -65,7 +64,7 @@ def login_required(role=None):
             if user is None:
                 if _wants_json():
                     return jsonify(error='Please log in.'), 401
-                return redirect(url_for('auth.login', next=request.full_path.rstrip('?')))
+                return redirect(url_for('auth.login'))
             if role is not None and user['role'] != role:
                 if _wants_json():
                     return jsonify(error='You do not have access to this.'), 403
@@ -83,14 +82,6 @@ def login_required(role=None):
 patient_required = login_required('patient')
 doctor_required = login_required('doctor')
 
-
-def safe_next(target, role):
-    """Only follow ?next= links that stay on this site (blocks open redirects)."""
-    if target:
-        parts = urlparse(target)
-        if not parts.scheme and not parts.netloc and target.startswith('/') and not target.startswith('//'):
-            return target
-    return home_for(role)
 
 
 # ---------------------------------------------------------------- CSRF

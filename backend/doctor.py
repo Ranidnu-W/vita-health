@@ -475,9 +475,10 @@ def reschedule_appointment(appointment_id):
             me()
         ))
 
-    except IntegrityError as error:
+    except OperationalError as error:
 
-        if error.args and error.args[0] == 1062:
+        # SIGNAL from trg_appointment_bu: the doctor already has an appointment then
+        if error.args and error.args[0] == 1644:
             return jsonify(
                 error="This time slot is already booked"
             ), 409

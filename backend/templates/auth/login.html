@@ -4,7 +4,6 @@
 {% block body %}
 <form method="post" action="{{ url_for('auth.login') }}" novalidate>
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <input type="hidden" name="next" value="{{ next }}">
   <fieldset class="roles">
     <legend>I am a</legend>
     <label><input type="radio" name="role" value="patient" {% if role == 'patient' %}checked{% endif %}> Patient</label>

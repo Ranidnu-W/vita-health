@@ -308,12 +308,14 @@ def save_allergy():
         return back_to_account('Choose a severity.', True)
     if not query_one('patient', 'SELECT 1 AS ok FROM Allergy WHERE allergy_id = %s', (allergy_id,)):
         return back_to_account('Choose an allergy from the list.', True)
-    # Adding one that is already listed updates its severity and reaction.
-    execute('patient', """
-        INSERT INTO PatientAllergy (patient_id, allergy_id, severity, reaction)
-        VALUES (%s, %s, %s, %s)
-        ON DUPLICATE KEY UPDATE severity = VALUES(severity), reaction = VALUES(reaction)
-    """, (me(), allergy_id, severity, reaction))
+    try:
+        execute('patient', """
+            INSERT INTO PatientAllergy (patient_id, allergy_id, severity, reaction)
+            VALUES (%s, %s, %s, %s)
+        """, (me(), allergy_id, severity, reaction))
+    except pymysql.err.IntegrityError:
+        # The primary key (patient_id, allergy_id) allows each allergy once per patient.
+        return back_to_account('This allergy is already on your list. Remove it first to change it.', True)
     return back_to_account('Allergy saved.')
 
 
