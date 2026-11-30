@@ -240,9 +240,15 @@ BEGIN
     DECLARE v_appointment_id INT;
     DECLARE v_packet_id      INT;
 
-    -- Any failure mid-transaction: undo and re-raise. If two patients book the same slot at
-    -- the same moment, trg_appointment_bi makes the second one wait for the first, then raises
-    -- SLOT_TAKEN, which is passed on to the app here.
+    -- Race: the unique key (doctor_id, date, time) rejected the insert
+    DECLARE EXIT HANDLER FOR 1062
+    BEGIN
+        ROLLBACK;
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'SLOT_TAKEN: The doctor is already booked at that time.';
+    END;
+
+    -- Any other failure mid-transaction: undo and re-raise
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
     BEGIN
         ROLLBACK;

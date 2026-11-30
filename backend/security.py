@@ -64,7 +64,7 @@ def login_required(role=None):
             if user is None:
                 if _wants_json():
                     return jsonify(error='Please log in.'), 401
-                return redirect(url_for('auth.login'))
+                return redirect(url_for('auth.login', next=request.full_path.rstrip('?')))
             if role is not None and user['role'] != role:
                 if _wants_json():
                     return jsonify(error='You do not have access to this.'), 403
@@ -97,8 +97,7 @@ def _check_csrf():
 
     JSON requests from our own pages (fetch with Content-Type: application/json)
     are allowed without a token: a form on another site cannot send that content
-    type without a CORS preflight, and the session cookie is SameSite=Lax, so it
-    is not sent on cross-site POSTs anyway.
+    type without a CORS preflight (the browser asks our server first, and we never allow it).
     """
     if request.method not in UNSAFE_METHODS:
         return

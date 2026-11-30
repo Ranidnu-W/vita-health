@@ -50,7 +50,6 @@ def start_session(account_id, role, person_id, name):
     looked up are stored. Routes read them back through current_user().
     """
     session.clear()
-    session.permanent = True  # expires after PERMANENT_SESSION_LIFETIME
     session['account_id'] = account_id
     session['role'] = role
     session['patient_id' if role == 'patient' else 'doctor_id'] = person_id
