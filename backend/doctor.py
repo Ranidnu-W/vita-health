@@ -29,7 +29,8 @@ from backend.db import (
     query,
     query_one,
     execute,
-    execute_update
+    execute_update,
+    get_conn
 )
 
 from backend.security import current_user
@@ -1129,6 +1130,272 @@ def export_care_packet(packet_id):
 
     return pdf_response(pdf, f"care-packet-{packet_id}.pdf")
 
+
+# ==========================================================
+# PHARMACIES
+# ==========================================================
+
+@doctor_bp.get("/api/pharmacies")
+def get_pharmacies():
+
+    rows = query("doctor", """
+        SELECT
+            pharmacy_id,
+            name
+        FROM Pharmacy
+        ORDER BY name
+    """)
+
+    return json_rows(rows)
+
+# ==========================================================
+# COMPLETE APPOINTMENT AND CREATE MEDICAL RECORD
+# ==========================================================
+
+@doctor_bp.post(
+    "/api/appointments/<int:appointment_id>/complete"
+)
+def complete_appointment(appointment_id):
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify(error="Invalid request"), 400
+
+    diagnosis = data.get("diagnosis", "")
+    treatment = data.get("treatment", "")
+    notes = data.get("notes", "")
+    prescriptions = data.get("prescriptions", [])
+
+    # Validate input types
+    if not all(
+        isinstance(value, str)
+        for value in (diagnosis, treatment, notes)
+    ):
+        return jsonify(error="Invalid record details"), 400
+
+    diagnosis = diagnosis.strip()
+    treatment = treatment.strip()
+    notes = notes.strip()
+
+    # Validate diagnosis
+    if not diagnosis:
+        return jsonify(error="Diagnosis is required"), 400
+
+    if len(diagnosis) > 255:
+        return jsonify(
+            error="Diagnosis cannot exceed 255 characters"
+        ), 400
+
+    # Validate treatment
+    if len(treatment) > 255:
+        return jsonify(
+            error="Treatment cannot exceed 255 characters"
+        ), 400
+
+    # MySQL TEXT supports up to 65,535 bytes
+    if len(notes.encode("utf-8")) > 65535:
+        return jsonify(error="Clinical notes are too long"), 400
+
+
+    # Validate prescriptions
+    if not isinstance(prescriptions, list):
+        return jsonify(error="Invalid prescription details"), 400
+
+    for i, prescription in enumerate(prescriptions, start=1):
+
+        if not isinstance(prescription, dict):
+            return jsonify(
+                error=f"Invalid prescription {i}"
+            ), 400
+
+        required_fields = (
+            "medication_name",
+            "dosage",
+            "frequency"
+        )
+
+        for field in required_fields:
+
+            value = prescription.get(field)
+
+            if not isinstance(value, str) or not value.strip():
+                return jsonify(
+                    error=f"Prescription {i}: {field} is required"
+                ), 400
+
+            prescription[field] = value.strip()
+
+        if len(prescription["medication_name"]) > 100:
+            return jsonify(
+                error=f"Prescription {i}: Medication name is too long"
+            ), 400
+
+        pharmacy_id = prescription.get("pharmacy_id")
+
+        if (
+            type(pharmacy_id) is not int
+            or pharmacy_id <= 0
+        ):
+            return jsonify(
+                error=f"Prescription {i}: Select a valid pharmacy"
+            ), 400
+
+    conn = get_conn("doctor")
+
+    try:
+
+        conn.begin()
+
+        with conn.cursor() as cur:
+
+            # Verify appointment ownership and lock the row
+            cur.execute("""
+                SELECT
+                    appointment_id,
+                    status,
+                    TIMESTAMP(date, time) <= NOW() AS can_complete
+
+                FROM Appointment
+
+                WHERE appointment_id = %s
+                  AND doctor_id = %s
+
+                FOR UPDATE
+
+            """, (appointment_id, me()))
+
+            appointment = cur.fetchone()
+
+            if appointment is None:
+
+                conn.rollback()
+
+                return jsonify(
+                    error="Appointment not found"
+                ), 404
+
+            # Only scheduled appointments can be completed
+            if appointment["status"] != "Scheduled":
+
+                conn.rollback()
+
+                return jsonify(
+                    error="Only scheduled appointments can be completed"
+                ), 409
+
+            # Prevent completion of future appointments
+            if not appointment["can_complete"]:
+
+                conn.rollback()
+
+                return jsonify(
+                    error="Future appointments cannot be completed"
+                ), 400
+
+            # Insert the medical record
+            cur.execute("""
+                INSERT INTO Record (
+                    appointment_id,
+                    diagnosis,
+                    treatment,
+                    notes
+                )
+                VALUES (%s, %s, %s, %s)
+
+            """, (
+                appointment_id,
+                diagnosis,
+                treatment or None,
+                notes or None
+            ))
+
+            record_id = cur.lastrowid
+            # Insert prescriptions associated with the medical record
+            for prescription in prescriptions:
+
+                # Verify that the selected pharmacy exists
+                cur.execute("""
+                    SELECT pharmacy_id
+                    FROM Pharmacy
+                    WHERE pharmacy_id = %s
+                """, (prescription["pharmacy_id"],))
+
+                if cur.fetchone() is None:
+
+                    conn.rollback()
+
+                    return jsonify(
+                        error="The selected pharmacy does not exist"
+                    ), 400
+
+                # Create prescription
+                cur.execute("""
+                    INSERT INTO Prescription (
+                        record_id,
+                        pharmacy_id,
+                        medication_name,
+                        dosage,
+                        frequency
+                    )
+                    VALUES (%s, %s, %s, %s, %s)
+                """, (
+                    record_id,
+                    prescription["pharmacy_id"],
+                    prescription["medication_name"],
+                    prescription["dosage"],
+                    prescription["frequency"]
+                ))
+
+            # Update appointment status
+            cur.execute("""
+                UPDATE Appointment
+
+                SET status = 'Completed'
+
+                WHERE appointment_id = %s
+                  AND doctor_id = %s
+                  AND status = 'Scheduled'
+
+            """, (appointment_id, me()))
+
+            if cur.rowcount != 1:
+
+                conn.rollback()
+
+                return jsonify(
+                    error="Appointment could not be completed"
+                ), 409
+
+        # Save both operations together
+        conn.commit()
+
+    except IntegrityError as error:
+
+        conn.rollback()
+
+        if error.args and error.args[0] == 1062:
+
+            return jsonify(
+                error="A medical record already exists for this appointment"
+            ), 409
+
+        raise
+
+    except Exception:
+
+        conn.rollback()
+
+        raise
+
+    return jsonify(
+        success=True,
+        appointment_id=appointment_id,
+        record_id=record_id,
+        prescriptions_created=len(prescriptions),
+        status="Completed",
+        message="Appointment completed successfully"
+    ), 201
 
 # ==========================================================
 # EXPORT PAST RECORDS (PDF): diagnosis, treatment, notes only

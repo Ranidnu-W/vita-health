@@ -50,6 +50,64 @@
 
   .wrap{overflow-x:auto}
 
+  #completeDlg {
+      width: min(620px, 92vw);
+      max-height: 90vh;
+      overflow-y: auto;
+  }
+
+  .prescription-section {
+      border-top: 1px solid var(--line);
+      margin-top: 18px;
+      padding-top: 16px;
+      margin-bottom: 16px;
+  }
+
+  .prescription-section h3 {
+      font-size: 15px;
+      margin: 0 0 8px;
+  }
+
+  .prescription-item {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 14px;
+      margin: 12px 0;
+  }
+
+  .prescription-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+  }
+
+  .prescription-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+  }
+
+  .prescription-item .f {
+      margin-bottom: 12px;
+  }
+
+  .prescription-item input,
+  .prescription-item select {
+      width: 100%;
+      box-sizing: border-box;
+  }
+
+  .remove-prescription {
+      color: var(--danger);
+  }
+
+  @media (max-width: 500px) {
+      .prescription-grid {
+          grid-template-columns: 1fr;
+      }
+  }
+
   table{
     width:100%;
     border-collapse:collapse;
@@ -217,6 +275,118 @@
   </form>
 
 </dialog>
+<!-- COMPLETE APPOINTMENT DIALOG -->
+
+<dialog id="completeDlg">
+
+  <form id="completeForm">
+
+    <h2>Complete appointment</h2>
+
+    <p class="muted" id="completePatient"></p>
+
+    <p class="muted">
+      Enter the clinical assessment for this appointment.
+      Saving the record will mark the appointment as completed.
+    </p>
+
+    <label class="f">
+
+      Diagnosis *
+
+      <input
+        type="text"
+        id="recordDiagnosis"
+        name="diagnosis"
+        maxlength="255"
+        placeholder="Enter diagnosis"
+        required
+      >
+
+    </label>
+
+    <label class="f">
+
+      Treatment
+
+      <textarea
+        id="recordTreatment"
+        name="treatment"
+        maxlength="255"
+        placeholder="Enter recommended treatment"
+        rows="3"
+      ></textarea>
+
+    </label>
+
+    <label class="f">
+
+      Clinical notes
+
+      <textarea
+        id="recordNotes"
+        name="notes"
+        maxlength="10000"
+        placeholder="Additional observations and follow-up instructions"
+        rows="5"
+      ></textarea>
+
+    </label>
+
+    <!-- PRESCRIPTION SECTION -->
+
+    <section class="prescription-section">
+
+      <h3>Prescriptions</h3>
+
+      <p class="muted">
+        Add prescriptions if required by the treatment plan.
+      </p>
+
+      <div id="prescriptionList"></div>
+
+      <button
+        type="button"
+        class="btn"
+        id="addPrescription">
+
+        + Add prescription
+
+      </button>
+
+    </section>
+    <p
+      id="completeError"
+      role="alert"
+      style="color:var(--danger)"
+      hidden
+    ></p>
+
+    <div class="row">
+
+      <button
+        type="button"
+        class="btn"
+        id="closeComplete">
+
+        Cancel
+
+      </button>
+
+      <button
+        type="submit"
+        class="btn primary"
+        id="saveComplete">
+
+        Save record &amp; complete
+
+      </button>
+
+    </div>
+
+  </form>
+
+</dialog>
 
 <div id="toast" role="status"></div>
 <template id="doctorLogoutTemplate">
@@ -270,7 +440,11 @@ const CONFIG = {
 
     cancel: id => `/api/appointments/${id}/cancel`,
 
-    summary: id => `/api/appointments/${id}/summary`
+    summary: id => `/api/appointments/${id}/summary`,
+
+    complete: id => `/api/appointments/${id}/complete`,
+
+    pharmacies: '/api/pharmacies'
 
   }
 
@@ -342,13 +516,21 @@ async function request(method, path, body = undefined) {
 const R = CONFIG.routes;
 
 const api = {
+
   me: () => request('GET', R.me),
 
   list: tab => request('GET', R[tab]),
 
   cancel: id => request('POST', R.cancel(id), {}),
 
-  summary: id => request('GET', R.summary(id))
+  summary: id => request('GET', R.summary(id)),
+
+  complete: (id, data) =>
+    request('POST', R.complete(id), data),
+
+  pharmacies: () =>
+    request('GET', R.pharmacies)
+
 };
 
 
@@ -638,6 +820,16 @@ function render() {
 
             <td class="act">
 
+            ${a.status === 'Scheduled' ? `
+
+              <button
+                class="btn primary"
+                data-complete="${a.appointment_id}">
+
+                Complete
+
+              </button>
+
               ${state.tab === 'upcoming' ? `
 
                 <button
@@ -648,19 +840,21 @@ function render() {
 
                 </button>
 
-              ` : state.tab === 'past' && a.status === 'Completed' ? `
-
-                <button
-                  class="btn"
-                  data-sum="${a.appointment_id}">
-
-                  View summary
-
-                </button>
-
               ` : ''}
 
-            </td>
+            ` : a.status === 'Completed' ? `
+
+              <button
+                class="btn"
+                data-sum="${a.appointment_id}">
+
+                View summary
+
+              </button>
+
+            ` : ''}
+
+          </td>
 
           </tr>
 
@@ -703,6 +897,20 @@ $('#table').onclick = async event => {
   const cancel = event.target.closest('[data-cancel]');
 
   const sum = event.target.closest('[data-sum]');
+
+  const complete = event.target.closest('[data-complete]');
+
+  /* COMPLETE APPOINTMENT */
+
+  if (complete) {
+
+    openCompleteAppointment(
+      complete.dataset.complete
+    );
+
+    return;
+
+  }
 
 
   /* CANCEL APPOINTMENT */
@@ -853,6 +1061,519 @@ function attachDoctorLogout() {
 
 }
 
+/* =========================================================
+   COMPLETE APPOINTMENT AND PRESCRIPTIONS
+   ========================================================= */
+
+let completingAppointment = null;
+let pharmacies = [];
+
+const completeDialog = $('#completeDlg');
+const completeForm = $('#completeForm');
+const prescriptionList = $('#prescriptionList');
+const addPrescriptionButton = $('#addPrescription');
+
+
+// =========================================================
+// ERROR DISPLAY
+// =========================================================
+
+function showCompleteError(message) {
+
+    const errorBox = $('#completeError');
+
+    errorBox.textContent = message;
+    errorBox.hidden = false;
+}
+
+function clearCompleteError() {
+
+    $('#completeError').textContent = '';
+    $('#completeError').hidden = true;
+}
+
+
+// =========================================================
+// LOAD PHARMACIES
+// =========================================================
+
+async function loadPharmacies() {
+
+    const rows = await api.pharmacies();
+
+    if (!Array.isArray(rows)) {
+        throw new Error('Invalid pharmacy response.');
+    }
+
+    pharmacies = rows;
+
+    if (!pharmacies.length) {
+        throw new Error('No pharmacies are available.');
+    }
+}
+
+
+// =========================================================
+// NUMBER PRESCRIPTION CARDS
+// =========================================================
+
+function updatePrescriptionNumbers() {
+
+    prescriptionList
+        .querySelectorAll('.prescription-item')
+        .forEach((item, index) => {
+
+            item.querySelector('.prescription-title')
+                .textContent = `Prescription ${index + 1}`;
+
+        });
+}
+
+
+// =========================================================
+// ADD PRESCRIPTION
+// =========================================================
+
+function addPrescription() {
+
+    const item = document.createElement('div');
+
+    item.className = 'prescription-item';
+
+    item.innerHTML = `
+
+        <div class="prescription-header">
+
+            <strong class="prescription-title">
+                Prescription
+            </strong>
+
+            <button
+                type="button"
+                class="btn remove-prescription">
+
+                Remove
+
+            </button>
+
+        </div>
+
+        <label class="f">
+
+            Medication name *
+
+            <input
+                type="text"
+                name="medication_name"
+                maxlength="100"
+                placeholder="Enter medication name"
+                required
+            >
+
+        </label>
+
+        <div class="prescription-grid">
+
+            <label class="f">
+
+                Dosage *
+
+                <input
+                    type="text"
+                    name="dosage"
+                    placeholder="Enter dosage"
+                    required
+                >
+
+            </label>
+
+            <label class="f">
+
+                Frequency *
+
+                <input
+                    type="text"
+                    name="frequency"
+                    placeholder="Enter frequency"
+                    required
+                >
+
+            </label>
+
+        </div>
+
+        <label class="f">
+
+            Pharmacy *
+
+            <select name="pharmacy_id" required>
+
+                <option value="">
+                    Select a pharmacy
+                </option>
+
+            </select>
+
+        </label>
+
+    `;
+
+    const pharmacySelect = item.querySelector(
+        '[name="pharmacy_id"]'
+    );
+
+    pharmacies.forEach(pharmacy => {
+
+        const option = document.createElement('option');
+
+        option.value = pharmacy.pharmacy_id;
+        option.textContent = pharmacy.name;
+
+        pharmacySelect.appendChild(option);
+
+    });
+
+    item.querySelector('.remove-prescription')
+        .addEventListener('click', () => {
+
+            item.remove();
+
+            updatePrescriptionNumbers();
+
+        });
+
+    prescriptionList.appendChild(item);
+
+    updatePrescriptionNumbers();
+}
+
+
+// =========================================================
+// ADD PRESCRIPTION BUTTON
+// =========================================================
+
+addPrescriptionButton.addEventListener('click', async () => {
+
+    clearCompleteError();
+
+    const appointment = completingAppointment;
+
+    addPrescriptionButton.disabled = true;
+
+    addPrescriptionButton.textContent = 'Loading pharmacies...';
+
+    try {
+
+        if (!pharmacies.length) {
+            await loadPharmacies();
+        }
+
+        // Ensure the dialog still belongs to the same appointment.
+        if (
+            !completeDialog.open ||
+            completingAppointment !== appointment ||
+            $('#saveComplete').disabled
+        ) {
+            return;
+        }
+
+        addPrescription();
+
+    } catch (error) {
+
+        if (
+            completeDialog.open &&
+            completingAppointment === appointment
+        ) {
+            showCompleteError(error.message);
+        }
+
+    } finally {
+
+        addPrescriptionButton.disabled =
+            $('#saveComplete').disabled;
+
+        addPrescriptionButton.textContent =
+            '+ Add prescription';
+
+    }
+
+});
+
+
+// =========================================================
+// COLLECT PRESCRIPTIONS
+// =========================================================
+
+function collectPrescriptions() {
+
+    return Array.from(
+
+        prescriptionList.querySelectorAll(
+            '.prescription-item'
+        )
+
+    ).map(item => ({
+
+        medication_name: item.querySelector(
+            '[name="medication_name"]'
+        ).value.trim(),
+
+        dosage: item.querySelector(
+            '[name="dosage"]'
+        ).value.trim(),
+
+        frequency: item.querySelector(
+            '[name="frequency"]'
+        ).value.trim(),
+
+        pharmacy_id: Number(
+
+            item.querySelector(
+                '[name="pharmacy_id"]'
+            ).value
+
+        )
+
+    }));
+
+}
+
+
+// =========================================================
+// OPEN COMPLETE APPOINTMENT DIALOG
+// =========================================================
+
+function openCompleteAppointment(appointmentId) {
+
+    const appointment = Object.values(state.rows)
+
+        .flat()
+
+        .find(
+            row => String(row.appointment_id) ===
+                   String(appointmentId)
+        );
+
+    if (!appointment) return;
+
+    if (appointment.status !== 'Scheduled') {
+
+        toast(
+            'Only scheduled appointments can be completed.',
+            true
+        );
+
+        return;
+    }
+
+    completingAppointment = appointment;
+
+    completeForm.reset();
+
+    // Remove prescriptions from the previous appointment.
+    prescriptionList.replaceChildren();
+
+    clearCompleteError();
+
+    $('#completePatient').textContent =
+
+        `${patientName(appointment)} · ` +
+        `${fmtDate(appointment.date)} · ` +
+        `${fmtTime(appointment.time)}`;
+
+    completeDialog.showModal();
+
+}
+
+
+// =========================================================
+// CLOSE DIALOG
+// =========================================================
+
+$('#closeComplete').addEventListener('click', () => {
+
+    completeDialog.close();
+
+});
+
+completeDialog.addEventListener('close', () => {
+
+    completingAppointment = null;
+
+    completeForm.reset();
+
+    prescriptionList.replaceChildren();
+
+    clearCompleteError();
+
+});
+
+
+// =========================================================
+// SUBMIT MEDICAL RECORD AND PRESCRIPTIONS
+// =========================================================
+
+completeForm.addEventListener('submit', async event => {
+
+    event.preventDefault();
+
+    if (!completingAppointment) return;
+
+    if ($('#saveComplete').disabled) return;
+
+    clearCompleteError();
+
+    const data = {
+
+        diagnosis: $('#recordDiagnosis').value.trim(),
+
+        treatment: $('#recordTreatment').value.trim(),
+
+        notes: $('#recordNotes').value.trim(),
+
+        prescriptions: collectPrescriptions()
+
+    };
+
+
+    // Validate diagnosis
+
+    if (!data.diagnosis) {
+
+        showCompleteError('Diagnosis is required.');
+
+        return;
+
+    }
+
+
+    // Validate prescriptions
+
+    for (const [index, prescription] of
+        data.prescriptions.entries()) {
+
+        const number = index + 1;
+
+        if (!prescription.medication_name) {
+
+            showCompleteError(
+                `Prescription ${number}: Medication name is required.`
+            );
+
+            return;
+        }
+
+        if (!prescription.dosage) {
+
+            showCompleteError(
+                `Prescription ${number}: Dosage is required.`
+            );
+
+            return;
+        }
+
+        if (!prescription.frequency) {
+
+            showCompleteError(
+                `Prescription ${number}: Frequency is required.`
+            );
+
+            return;
+        }
+
+        if (
+            !Number.isInteger(prescription.pharmacy_id) ||
+            prescription.pharmacy_id <= 0
+        ) {
+
+            showCompleteError(
+                `Prescription ${number}: Select a valid pharmacy.`
+            );
+
+            return;
+        }
+
+    }
+
+
+    const saveButton = $('#saveComplete');
+
+    const closeButton = $('#closeComplete');
+
+    const appointmentId =
+        completingAppointment.appointment_id;
+
+
+    // Prevent changes while saving
+
+    const formControls = Array.from(
+        completeForm.querySelectorAll(
+            'input, textarea, select, button'
+        )
+    );
+
+    formControls.forEach(control => {
+        control.disabled = true;
+    });
+
+    saveButton.textContent = 'Saving...';
+
+
+    try {
+
+        await api.complete(appointmentId, data);
+
+        completeDialog.close();
+
+        const count = data.prescriptions.length;
+
+        toast(
+
+            count > 0
+
+                ? `Appointment completed. Medical record and ${count} prescription(s) saved.`
+
+                : 'Appointment completed and medical record saved.'
+
+        );
+
+        state.tab = 'past';
+
+        await load();
+
+    } catch (error) {
+
+        // Includes allergy warnings and other SQL errors.
+        showCompleteError(error.message);
+
+    } finally {
+
+        formControls.forEach(control => {
+            control.disabled = false;
+        });
+
+        saveButton.textContent =
+            'Save record & complete';
+
+    }
+
+});
+
+
+// =========================================================
+// PREVENT CLOSING WHILE SAVING
+// =========================================================
+
+completeDialog.addEventListener('cancel', event => {
+
+    if ($('#saveComplete').disabled) {
+
+        event.preventDefault();
+
+    }
+
+});
 
 /* =========================================================
    10. INITIALIZE PAGE
