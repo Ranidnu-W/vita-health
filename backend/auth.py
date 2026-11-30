@@ -18,7 +18,7 @@ from flask import Blueprint, jsonify, redirect, render_template, request, sessio
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from backend.db import execute, get_conn, query_one
-from backend.security import csrf_token, current_user, home_for, login_required, safe_next
+from backend.security import csrf_token, current_user, home_for, login_required
 
 bp = Blueprint('auth', __name__)
 
@@ -26,9 +26,6 @@ MAX_FAILED_LOGINS = 5
 LOCKOUT_MINUTES = 15
 EMAIL_RE = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
 
-# Checked when the email does not exist, so a wrong email takes as long as a
-# wrong password and response times do not reveal which emails have accounts.
-_DUMMY_HASH = generate_password_hash('not-a-real-password')
 
 LOGIN_ERROR = 'Email or password is incorrect.'
 
@@ -53,7 +50,6 @@ def start_session(account_id, role, person_id, name):
     looked up are stored. Routes read them back through current_user().
     """
     session.clear()
-    session.permanent = True  # expires after PERMANENT_SESSION_LIFETIME
     session['account_id'] = account_id
     session['role'] = role
     session['patient_id' if role == 'patient' else 'doctor_id'] = person_id
@@ -72,16 +68,15 @@ def login():
     role = request.values.get('role', 'patient')
     if role not in ('patient', 'doctor'):
         role = 'patient'
-    next_url = request.values.get('next', '')
 
     if request.method == 'GET':
-        return render_template('auth/login.html', role=role, next=next_url, email='')
+        return render_template('auth/login.html', role=role, email='')
 
     email = request.form.get('email', '').strip().lower()
     password = request.form.get('password', '')
 
     def fail(message):
-        return render_template('auth/login.html', role=role, next=next_url,
+        return render_template('auth/login.html', role=role,
                                email=email, error=message), 401
 
     if not email or not password:
@@ -105,7 +100,6 @@ def login():
         """, (email,))
 
     if account is None:
-        check_password_hash(_DUMMY_HASH, password)
         return fail(LOGIN_ERROR)
 
     now = datetime.now()
@@ -133,7 +127,7 @@ def login():
     if role == 'doctor':
         name = f'Dr. {name}'
     start_session(account['account_id'], role, account['person_id'], name)
-    return redirect(safe_next(next_url, role))
+    return redirect(home_for(role))
 
 
 # ------------------------------------------------------------------- patient signup

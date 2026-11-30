@@ -18,7 +18,6 @@ How other routes use it:
 import hmac
 import secrets
 from functools import wraps
-from urllib.parse import urlparse
 
 from flask import abort, current_app, jsonify, redirect, request, session, url_for
 
@@ -84,14 +83,6 @@ patient_required = login_required('patient')
 doctor_required = login_required('doctor')
 
 
-def safe_next(target, role):
-    """Only follow ?next= links that stay on this site (blocks open redirects)."""
-    if target:
-        parts = urlparse(target)
-        if not parts.scheme and not parts.netloc and target.startswith('/') and not target.startswith('//'):
-            return target
-    return home_for(role)
-
 
 # ---------------------------------------------------------------- CSRF
 
@@ -106,8 +97,7 @@ def _check_csrf():
 
     JSON requests from our own pages (fetch with Content-Type: application/json)
     are allowed without a token: a form on another site cannot send that content
-    type without a CORS preflight, and the session cookie is SameSite=Lax, so it
-    is not sent on cross-site POSTs anyway.
+    type without a CORS preflight (the browser asks our server first, and we never allow it).
     """
     if request.method not in UNSAFE_METHODS:
         return
