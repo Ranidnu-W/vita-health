@@ -336,69 +336,61 @@ VALUES
 (15, 'Elevated blood pressure readings and occasional headaches',
 'Patient reports elevated blood pressure readings and intermittent headaches. Cardiovascular evaluation is recommended.', 'Priority');
 
--- Populate the Record table with 15 synthetic records
+-- Populate the Record table with 13 synthetic records
 INSERT INTO Record
-(appointment_id, diagnosis, treatment, notes)
+(record_id, appointment_id, diagnosis, treatment, notes)
 VALUES
-(1, 'Chest discomfort under evaluation',
-'Cardiovascular assessment planned',
-'Provisional documentation. Appointment scheduled; diagnosis not yet confirmed.'),
-
-(2, 'Recurrent headaches under evaluation',
+(2, 2, 'Recurrent headaches under evaluation',
 'Neurological evaluation planned',
 'Provisional documentation. Patient scheduled for assessment of recurring headaches.'),
 
-(3, 'Routine preventive health examination',
+(3, 3, 'Routine preventive health examination',
 'General wellness counseling and preventive screening',
 'Completed annual physical examination. No significant concerns documented.'),
 
-(4, 'Fatigue and sleep disturbance',
+(4, 4, 'Fatigue and sleep disturbance',
 'Sleep hygiene counseling and routine follow-up',
 'Completed consultation. Patient advised to monitor sleep habits and fatigue.'),
 
-(5, 'Knee pain under evaluation',
+(5, 5, 'Knee pain under evaluation',
 'Orthopedic examination and mobility assessment planned',
 'Provisional documentation. Patient scheduled for evaluation of knee discomfort.'),
 
-(6, 'Contact dermatitis',
+(6, 6, 'Contact dermatitis',
 'Topical skin care recommendations',
 'Completed dermatology consultation. Symptoms consistent with localized skin irritation.'),
 
-(7, 'Unexplained weight loss under evaluation',
+(7, 7, 'Unexplained weight loss under evaluation',
 'Diagnostic evaluation planned',
 'Provisional documentation. Further evaluation needed to investigate reported symptoms.'),
 
-(8, 'Seasonal allergic rhinitis',
+(8, 8, 'Seasonal allergic rhinitis',
 'Allergen avoidance counseling',
 'Completed consultation. Patient reports recurring seasonal allergy symptoms.'),
 
-(9, 'Heart palpitations under evaluation',
+(9, 9, 'Heart palpitations under evaluation',
 'Cardiovascular examination and ECG planned',
 'Provisional documentation. Appointment scheduled for evaluation of intermittent palpitations.'),
 
-(10, 'Ankle pain under evaluation',
+(10, 10, 'Ankle pain under evaluation',
 'Orthopedic evaluation and physical examination planned',
 'Provisional documentation. Patient reports swelling and discomfort following exercise.'),
 
-(11, 'Post-infectious fatigue',
+(11, 11, 'Post-infectious fatigue',
 'Rest, hydration, and follow-up as needed',
 'Completed follow-up consultation after recent respiratory illness.'),
 
-(12, 'Routine preventive health screening pending',
+(12, 12, 'Routine preventive health screening pending',
 'Annual physical examination planned',
 'Provisional documentation. Patient scheduled for routine preventive care.'),
 
-(13, 'Lymphadenopathy under evaluation',
+(13, 13, 'Lymphadenopathy under evaluation',
 'Clinical examination and diagnostic testing planned',
 'Provisional documentation. Assessment planned for persistent swollen lymph nodes.'),
 
-(14, 'Dizziness reported; evaluation not completed',
+(14, 14, 'Dizziness reported; evaluation not completed',
 'Neurological assessment to be rescheduled',
-'Appointment was cancelled. No clinical examination or confirmed diagnosis recorded.'),
-
-(15, 'Elevated blood pressure readings under evaluation',
-'Blood pressure monitoring and cardiovascular evaluation planned',
-'Provisional documentation. Diagnosis pending examination.');
+'Appointment was cancelled. No clinical examination or confirmed diagnosis recorded.');
 
 -- Populate the Payment table with 15 synthetic records
 INSERT INTO Payment
@@ -421,11 +413,10 @@ VALUES
 (15, 15, 180.00, '2026-11-19', 'Insurance', 'Pending');
 
 
--- Populate the Prescription table with 15 synthetic records
+-- Populate the Prescription table with 13 synthetic records
 INSERT INTO Prescription
 (record_id, pharmacy_id, medication_name, dosage, frequency)
 VALUES
-(1, 1, 'Acetaminophen', '500 mg', 'As needed'),
 (2, 2, 'Sumatriptan', '50 mg', 'As directed'),
 (3, 3, 'Vitamin D3', '1000 IU', 'Once daily'),
 (4, 4, 'Melatonin', '3 mg', 'Once nightly'),
@@ -438,8 +429,7 @@ VALUES
 (11, 11, 'Vitamin B12', '1000 mcg', 'Once daily'),
 (12, 12, 'Multivitamin', '1 tablet', 'Once daily'),
 (13, 13, 'Vitamin D3', '1000 IU', 'Once daily'),
-(14, 14, 'Meclizine', '25 mg', 'As directed'),
-(15, 15, 'Lisinopril', '10 mg', 'Once daily');
+(14, 14, 'Meclizine', '25 mg', 'As directed');
 
 -- Login accounts for these patients and doctors are created in seed_accounts.sql,
 -- which runs right after this file.
